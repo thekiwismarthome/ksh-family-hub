@@ -306,7 +306,9 @@ class KshKidsCard extends LitElement {
         <button class="tile ${i.late ? 'late' : ''}" ?disabled=${this._busy} @click=${() => this._complete(i)} aria-label="Done: ${i.chore.name}">
           <span class="em">${i.chore.emoji}</span>
           <b>${i.chore.name}</b>
-          <small>${i.late ? 'Still to do!' : i.chore.due_time ? `by ${i.chore.due_time}` : ''}</small>
+          <small>${i.late ? 'Still to do!'
+            : i.until && i.until > i.date ? `by ${new Date(`${i.until}T12:00:00`).toLocaleDateString(this.hass?.locale?.language || undefined, { weekday: 'long' })}`
+            : i.chore.due_time ? `by ${i.chore.due_time}` : ''}</small>
           ${i.chore.points ? html`<span class="pts">+${i.chore.points} ⭐</span>` : nothing}
           ${i.status === 'rejected' ? html`<small class="back">Try again 💪</small>` : nothing}
         </button>`)}</div>`

@@ -6,6 +6,7 @@ import { themeOverrides } from './styles/accents.js';
 import { loadTranslations, getLanguageCode, setTranslations, t } from './services/translator.js';
 import './components/slm-bottom-nav.js';
 import './components/slm-list-header.js';
+import { quantityStep, removesItem } from './services/quantity.js';
 import { publishActions } from '../../hub/module-actions.js';
 import { DEFAULT_IMAGE_FOLDER, moveImageFolder } from './services/image-folder.js';
 import './components/slm-options-sheet.js';
@@ -640,10 +641,12 @@ class ShoppingListManagerCard extends LitElement {
     if (!item || item.checked) return;
 
     const prev = this.items;
-    this.items = this.items.map(i => i.id === itemId ? { ...i, quantity: i.quantity + 1, _pending: true } : i);
+    const step = quantityStep(item);
+    this.items = this.items.map(i => i.id === itemId ? { ...i, quantity: i.quantity + step, _pending: true } : i);
     try {
-      await this.api.incrementItem(itemId, 1);
+      await this.api.incrementItem(itemId, step);
       this.items = this.items.map(i => i.id === itemId ? { ...i, _pending: false } : i);
+      this._refreshTotal();
     } catch (err) {
       console.error('[SLM] Failed to increment item:', err);
       this.items = prev;
@@ -656,11 +659,13 @@ class ShoppingListManagerCard extends LitElement {
     if (!item) return;
 
     const prev = this.items;
-    if (item.quantity > 1) {
-      this.items = this.items.map(i => i.id === itemId ? { ...i, quantity: i.quantity - 1, _pending: true } : i);
+    if (!removesItem(item)) {
+      const step = quantityStep(item);
+      this.items = this.items.map(i => i.id === itemId ? { ...i, quantity: i.quantity - step, _pending: true } : i);
       try {
-        await this.api.incrementItem(itemId, -1);
+        await this.api.incrementItem(itemId, -step);
         this.items = this.items.map(i => i.id === itemId ? { ...i, _pending: false } : i);
+        this._refreshTotal();
       } catch (err) {
         console.error('[SLM] Failed to decrement item:', err);
         this.items = prev;

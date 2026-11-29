@@ -3,6 +3,7 @@ import { t, I18nController } from '../services/translator.js';
 import { PRODUCT_ICON_MAP } from '../icons/product-icon-map.js';
 import { PRODUCT_ICONS } from '../icons/product-icons.js';
 import { fontInherit } from '../styles/ui-styles.js';
+import { removesItem } from '../services/quantity.js';
 
 class SLMItemList extends LitElement {
   _i18n = new I18nController(this);
@@ -351,24 +352,20 @@ class SLMItemList extends LitElement {
         ${item.checked ? html`
           <button class="undo" @click=${(e) => this.handleRowClick(e, item)}>${t('Undo')}</button>
         ` : html`
-          <div class="stepper">
-            <button class="st-btn" aria-label="${t('Decrease')} ${item.name}" @click=${(e) => this.handleDecrease(e, item)}>
-              <ha-icon icon="mdi:minus"></ha-icon>
-            </button>
-            <span class="st-qty">${item.quantity}</span>
-            <button class="st-btn" aria-label="${t('Increase')} ${item.name}" @click=${(e) => this.handleQtyClick(e, item)}>
-              <ha-icon icon="mdi:plus"></ha-icon>
-            </button>
-          </div>
+          ${this._renderStepper(item)}
         `}
       </div>
     `;
   }
 
-  // Design B row: checkbox, "name · qty", price
+  // Design B row: checkbox, name with amount and price under it, − amount +
   renderRowCompact(item) {
     const color = this.getCategoryColor(item.category_id);
     const showPrice = this.settings?.showPriceOnTile !== false;
+    const price = showPrice && item.price ? `${this.currencySymbol}${(item.price * item.quantity).toFixed(2)}` : '';
+    // the stepper already shows a plain count; the amount is repeated only when it has a unit, or there is no stepper
+    const amount = item.checked || (item.unit && item.unit !== 'units') ? this._qtyLabel(item) : '';
+    const sub = [amount, price].filter(Boolean).join(' · ');
     return html`
       <div
         class="list-row ${item._pending ? 'pending-row' : ''} ${item.checked ? 'checked-row' : ''}"
@@ -385,11 +382,26 @@ class SLMItemList extends LitElement {
         </span>
         <div class="row-middle">
           <span class="row-name">${item.name}</span>
-          <span class="row-qty">· ${this._qtyLabel(item)}</span>
+          ${sub ? html`<span class="row-qty">${sub}</span>` : ''}
         </div>
-        ${showPrice && item.price ? html`
-          <span class="row-price">${this.currencySymbol}${(item.price * item.quantity).toFixed(2)}</span>
-        ` : ''}
+        ${item.checked ? '' : this._renderStepper(item)}
+      </div>
+    `;
+  }
+
+  // Presses on the stepper are its own: they must not tick the row off, or count as holding the row down
+  _renderStepper(item) {
+    const own = (e) => e.stopPropagation();
+    const removes = removesItem(item);
+    return html`
+      <div class="stepper" @click=${own} @mousedown=${own} @touchstart=${own}>
+        <button class="st-btn" aria-label="${removes ? t('Remove') : t('Decrease')} ${item.name}" @click=${(e) => this.handleDecrease(e, item)}>
+          <ha-icon icon=${removes ? 'mdi:trash-can-outline' : 'mdi:minus'}></ha-icon>
+        </button>
+        <span class="st-qty" aria-live="polite">${item.quantity}</span>
+        <button class="st-btn" aria-label="${t('Increase')} ${item.name}" @click=${(e) => this.handleQtyClick(e, item)}>
+          <ha-icon icon="mdi:plus"></ha-icon>
+        </button>
       </div>
     `;
   }
@@ -914,23 +926,37 @@ class SLMItemList extends LitElement {
       font-size: 1.07em;
     }
     .row-qty {
-      font-size: 0.93em;
+      font-size: 0.87em;
       color: var(--slm-text-secondary);
-      margin-left: 2px;
+      font-variant-numeric: tabular-nums;
     }
     :host([ui-style="compact"]) .row-middle {
       display: flex;
-      align-items: baseline;
-      gap: 6px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 1px;
+      padding: 7px 0;
     }
-    :host([ui-style="compact"]) .row-price {
+    :host([ui-style="compact"]) .row-name {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :host([ui-style="compact"]) .stepper {
+      display: flex;
+      align-items: center;
       flex: none;
-      margin: 0;
-      font-size: 0.93em;
-      font-weight: 500;
-      color: var(--slm-text-secondary);
-      font-variant-numeric: tabular-nums;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--slm-bg-elevated);
+    }
+    :host([ui-style="compact"]) .st-btn {
+      width: 36px;
+      height: 36px;
+    }
+    :host([ui-style="compact"]) .st-qty {
+      min-width: 22px;
+    }
+    .pending-row .stepper {
+      pointer-events: auto;   /* so several quick presses all count */
     }
     :host([ui-style="compact"]) .cbx {
       display: flex;
@@ -956,8 +982,7 @@ class SLMItemList extends LitElement {
       --mdc-icon-size: 16px;
       color: inherit;
     }
-    :host([ui-style="compact"]) .list-row.checked-row .row-qty,
-    :host([ui-style="compact"]) .list-row.checked-row .row-price {
+    :host([ui-style="compact"]) .list-row.checked-row .row-qty {
       text-decoration: line-through;
     }
     .list-row.checked-row {

@@ -98,6 +98,7 @@ export class KshFamilyHubCard extends LitElement {
     this._gen = 0;
     this._visited = new Set();
     this._actions = {};
+    this._beforeSettings = {};
     if (!['home', 'settings'].includes(this._route)) this._visited.add(this._route === 'cards' ? 'shopping' : this._route);
     this._infoRequested = false;
     this._pending = null;
@@ -355,6 +356,15 @@ export class KshFamilyHubCard extends LitElement {
     else if (['meals', 'chores', 'calendar', 'finance'].includes(this._route)) el.setHubView(view);
   }
 
+  // The settings gear opens a part's settings, and a second press goes back to where you were
+  _toggleSettings() {
+    const route = this._route;
+    const view = this._subView[route] || MODULE_DEFAULT_VIEW[route];
+    if (view === 'settings') { this._tabSelect(this._beforeSettings[route] || MODULE_DEFAULT_VIEW[route]); return; }
+    this._beforeSettings[route] = view;
+    this._tabSelect('settings');
+  }
+
   // ---- households -----------------------------------------------------------
 
   async _loadHouseholds(select) {
@@ -443,8 +453,8 @@ export class KshFamilyHubCard extends LitElement {
             <span class="page-title">${title}</span>
           </button>` : html`<h1 class="page-title">${title}</h1>`}
         <span class="spacer"></span>
-        <button class="icon-btn" title="Quick add" aria-label="Quick add" @click=${() => { this._sheet = 'quick'; }}>
-          <ha-icon icon="mdi:plus"></ha-icon>
+        <button class="icon-btn quick" title="Quick add" aria-label="Quick add" @click=${() => { this._sheet = 'quick'; }}>
+          <ha-icon icon="mdi:lightning-bolt"></ha-icon>
         </button>
         <button class="icon-btn" title="Menu" aria-label="Menu" aria-haspopup="dialog" @click=${() => { this._sheet = 'menu'; }}>
           <ha-icon icon="mdi:menu"></ha-icon>
@@ -534,7 +544,9 @@ export class KshFamilyHubCard extends LitElement {
     const showTabs = tabs && !(HIDE_TABS_IN[route] || []).includes(sub);
     const actions = (showTabs && this._actions[route]) || [];
     // three tabs plus buttons do not fit a phone as words: the tabs not in use become icons there
-    const crowded = actions.length > 0 && tabs.filter(t => t.view !== 'settings').length >= 3;
+    // the same on a settings page, where the gear carries the word "Settings"
+    const inSettings = sub === 'settings';
+    const crowded = (actions.length > 0 || inSettings) && tabs?.filter(t => t.view !== 'settings').length >= 3;
     const dark = this._dark;
     const ui = 'compact';
 
@@ -576,8 +588,9 @@ export class KshFamilyHubCard extends LitElement {
                   @click=${e => this._runAction(e, route, a.id)}><ha-icon icon=${a.icon}></ha-icon></button>`)}
             </div>` : nothing}
           ${tabs.some(t => t.view === 'settings') ? html`
-            <button class="subtab gear ${sub === 'settings' ? 'active' : ''}" title="Settings" aria-label="Settings"
-              @click=${() => this._tabSelect('settings')}><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : nothing}
+            <button class="subtab gear ${inSettings ? 'active' : ''}" title=${inSettings ? 'Close settings' : 'Settings'}
+              aria-label=${inSettings ? 'Close settings' : 'Settings'} aria-pressed=${inSettings ? 'true' : 'false'}
+              @click=${() => this._toggleSettings()}><ha-icon icon="mdi:cog-outline"></ha-icon>${inSettings ? html`<span>Settings</span>` : nothing}</button>` : nothing}
         </nav>` : nothing}
 
       ${keyed(this._gen, html`
@@ -714,6 +727,7 @@ export class KshFamilyHubCard extends LitElement {
       --mdc-icon-size: 22px; transition: background .15s, color .15s;
     }
     .icon-btn:hover { color: var(--hub-text); }
+    .icon-btn.quick { color: var(--hub-accent); }
     .icon-btn.active { background: var(--hub-accent); color: var(--hub-accent-ink); border-color: transparent; }
     .logo { flex: none; width: 58px; height: 58px; padding: 0; border: none; background: none; cursor: pointer; border-radius: 17px; line-height: 0; }
     .logo img { width: 100%; height: 100%; display: block; border-radius: 17px; }
@@ -725,6 +739,7 @@ export class KshFamilyHubCard extends LitElement {
     @media (max-width: 460px) { .subtab:not(.gear) ha-icon { display: none; } .subtab { padding: 7px 12px; } }
     .subtab.gear { padding: 0; width: 38px; height: 38px; justify-content: center; border-radius: 50%; }
     .subtab.gear ha-icon { --mdc-icon-size: 22px; }
+    .subtab.gear.active { width: auto; padding: 0 15px 0 11px; border-radius: 999px; }
     .subtab {
       display: inline-flex; align-items: center; gap: 6px; flex: none;
       padding: 7px 14px; border-radius: 999px; border: 1px solid var(--hub-border);
@@ -750,10 +765,11 @@ export class KshFamilyHubCard extends LitElement {
       .subtabs.crowded .subtab:not(.gear):not(.active) { width: 34px; padding: 0; justify-content: center; }
       .subtabs.crowded .subtab:not(.gear):not(.active) ha-icon { display: inline-flex; }
       .subtabs.crowded .subtab:not(.gear):not(.active) span { display: none; }
+      .subtabs.crowded .subtab.gear.active { width: auto; }
     }
     @media (max-width: 340px) {
       .subtabs.crowded { padding-inline: 6px; }
-      .subtabs.crowded .tab-action, .subtabs.crowded .subtab.gear, .subtabs.crowded .subtab:not(.gear):not(.active) { width: 31px; }
+      .subtabs.crowded .tab-action, .subtabs.crowded .subtab.gear:not(.active), .subtabs.crowded .subtab:not(.gear):not(.active) { width: 31px; }
     }
 
     /* ---- tiles (shared by bar, rail and sheet) ---- */

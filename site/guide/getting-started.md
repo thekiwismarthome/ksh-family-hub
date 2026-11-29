@@ -50,7 +50,7 @@ Nobody is added for you. Open the menu (☰, top right) → **People & guests** 
 
 - Add a chore under **Chores**.
 - Add an item to a shopping list.
-- Add an event to the calendar from the **+** button at the top.
+- Add an event to the calendar from the **⚡** (quick add) button at the top.
 
 ## What next
 

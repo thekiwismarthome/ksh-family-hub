@@ -15,7 +15,7 @@ title: Chores and routines
 
 ## Add a chore
 
-1. **Chores** → **+** (or **Chores** tab → **Add chore**).
+1. **⚡** (top bar) → **Chores** (or **Chores** tab → **Add chore**).
 2. Pick from about 30 ready-made chores (with emojis), or **Create your own**.
 3. Set:
    - **Name** and **emoji**. Type a word in the emoji search ("bins", "dog", "swim") to find one.
@@ -24,6 +24,16 @@ title: Chores and routines
    - **Repeat**: *Once*, *Daily*, *Weekly* (choose the days), or *Custom* (every N days, weeks or months).
    - **Starts on**: the first day it appears. It is not late before this day.
    - **Due time** (optional) and **Remind** (a reminder goes out at that time).
+
+## Weekend jobs
+
+Some jobs just need doing **once**, on any of a few days: mowing the lawn "this weekend". Choose **Weekly**, then **Weekend job** (or pick the days and switch on **Once is enough, on any of these days**).
+
+- It shows on each of those days until somebody does it, and doing it once finishes it for all of them. Points are paid once.
+- It is only **late** after the last of the days.
+- A reminder, if switched on, goes out on each of the days until it is done.
+
+Without the switch, a chore on Saturday and Sunday is two separate jobs.
 
 ## The Today screen
 

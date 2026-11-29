@@ -2,6 +2,23 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.11.6
+
+**Shopping**
+- In **list view**, every item has **−** and **+** buttons. Grams and millilitres change by 50. When the next **−** would remove the item, it shows as a bin.
+
+**Weekend jobs**
+- A chore can now be **one job across several days**, such as mowing the lawn on Saturday *or* Sunday. It is done once, paid once and only overdue after the last day. Reminders repeat each day until it is done.
+- For a chore you already have: open it, choose **Weekly**, tap **Weekend job** and save.
+- The weekend chore templates now cover Saturday and Sunday as one job.
+- The KSH Family Hub phone app needs version 0.1.0-stage6.3 or later to understand this.
+
+**Easier to get around**
+- Tap the **settings gear** again to go back to where you were. While settings are open it is labelled **Settings**.
+- **Quick add** is now a lightning bolt.
+
+Restart Home Assistant after updating.
+
 ## 2026.11.5
 
 **More room on a phone**

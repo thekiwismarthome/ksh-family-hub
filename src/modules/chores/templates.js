@@ -1,7 +1,7 @@
 // The standard list of chores to pick from. Points are a suggestion; everything can be changed afterwards.
 const D = { type: 'daily' };
 const W = (...days) => ({ type: 'weekly', days });          // 0 = Monday ... 6 = Sunday
-const WEEKEND = W(5);
+const WEEKEND = { ...W(5, 6), any: true };                  // one job a weekend, done on either day
 
 export const CHORE_TEMPLATES = [
   { name: 'Make bed', emoji: '🛏️', points: 1, recurrence: D, group: 'Bedroom' },

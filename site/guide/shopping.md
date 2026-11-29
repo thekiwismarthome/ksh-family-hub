@@ -13,6 +13,7 @@ The **Shopping** part is the Shopping List Manager you may know, inside the hub.
 - The card at the top shows **Left to buy** and the **Estimated** total of the list, with a progress bar.
 - Type in the **search bar** to find a product from the catalogue (about 170 products for most countries, with fuzzy search: "yogurt" finds "Yogurt - Greek") or add your own.
 - Tap an item to tick it off. Items are grouped by **category** (Fruit & Veg, Dairy & Eggs…). Changes appear on every device straight away.
+- In the **list** view, **−** and **+** beside an item change how much you need (grams and millilitres go 50 at a time). At the last one, **−** becomes a bin that takes the item off the list.
 - The button next to the three dots switches between **tiles** and a **list**. The three dots hold **Share list**, **Sort** (by category or A to Z), **Show price**, **Recently used**, **Keep screen on** and **Clear checked items**.
 - Use the camera button in the search bar to **scan a barcode** and look the product up.
 

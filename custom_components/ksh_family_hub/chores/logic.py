@@ -92,14 +92,30 @@ def occurs_on(chore: dict, day: date) -> bool:
     return False
 
 
+def window(chore: dict, day: date) -> tuple[date, date]:
+    """The days one job covers: the first and last of them.
+
+    Normally just `day`. A weekly chore marked `any` ("a weekend job") is one job per week, done on any one of its days,
+    so every one of those days shares the same job. The first day names it: that is the date its record is kept under.
+    """
+    rec = chore.get("recurrence") or {}
+    if not rec.get("any"):
+        return day, day
+    probe = {**chore, "active": True}        # a chore switched off still has to find the records it already has
+    monday = _monday(day)
+    days = [d for d in (monday + timedelta(days=n) for n in range(7)) if occurs_on(probe, d)]
+    return (days[0], days[-1]) if day in days else (day, day)
+
+
 def clean_recurrence(rec: Any, default_start: str | None = None) -> dict:
     rec = rec or {}
     kind = rec.get("type", "daily")
     if kind == "daily":
         return {"type": "daily"}
     days = sorted({int(d) for d in rec.get("days", []) if 0 <= int(d) <= 6})
+    once_a_week = {"any": True} if rec.get("any") and len(days) > 1 else {}
     if kind == "weekly":
-        return {"type": "weekly", "days": days}
+        return {"type": "weekly", "days": days, **once_a_week}
     if kind == "once":
         return {"type": "once", "date": parse_date(rec.get("date")).isoformat()}
     if kind == "custom":
@@ -110,6 +126,7 @@ def clean_recurrence(rec: Any, default_start: str | None = None) -> dict:
                "start": parse_date(rec.get("start") or default_start).isoformat()}
         if unit == "week":
             out["days"] = days
+            out.update(once_a_week)
         return out
     raise ChoreError("Repeat must be daily, weekly or custom")
 
@@ -176,6 +193,17 @@ def _key(chore_id: str, day: date) -> str:
     return f"{chore_id}:{day.isoformat()}"
 
 
+def _job_key(chore: dict, day: date) -> str:
+    """The key of the record for the job due on `day` (shared by all the days of a weekend job)."""
+    return _key(chore["id"], window(chore, day)[0])
+
+
+def _job_key_for(data: dict, chore_id: str, day: date) -> str:
+    """The same, from an id. A chore that has since been deleted keeps its plain key."""
+    chore = next((c for c in data["chores"] if c["id"] == chore_id), None)
+    return _job_key(chore, day) if chore else _key(chore_id, day)
+
+
 def can_do(chore: dict, actor: dict) -> bool:
     """Adults can do anything. Others can do what is assigned to them, or 'Anyone' chores (guests: only theirs)."""
     if actor["role"] == ROLE_ADULT:
@@ -187,11 +215,13 @@ def can_do(chore: dict, actor: dict) -> bool:
 
 
 def day_items(data: dict, day: date) -> list[dict]:
-    return [_item(c, day, data["instances"].get(_key(c["id"], day))) for c in data["chores"] if occurs_on(c, day)]
+    return [_item(c, day, data["instances"].get(_job_key(c, day))) for c in data["chores"] if occurs_on(c, day)]
 
 
 def _item(chore: dict, day: date, inst: dict | None) -> dict:
+    last = window(chore, day)[1]
     return {
+        **({"until": last.isoformat()} if (chore.get("recurrence") or {}).get("any") else {}),
         "chore_id": chore["id"], "date": day.isoformat(),
         "status": inst["status"] if inst else "open",
         "done_by": inst.get("done_by") if inst else None,
@@ -213,7 +243,10 @@ def overdue_items(data: dict, today: date, now: datetime, lookback: int = 7) -> 
         for chore in data["chores"]:
             if not occurs_on(chore, day):
                 continue
-            item = _item(chore, day, data["instances"].get(_key(chore["id"], day)))
+            last = window(chore, day)[1]
+            if day != last or last >= today:        # a weekend job is late once, and only after its last day
+                continue
+            item = _item(chore, day, data["instances"].get(_job_key(chore, day)))
             if item["status"] in ("open", "rejected"):
                 out.append(item)
     return out
@@ -250,7 +283,7 @@ def complete(data: dict, chore_id: str, day: date, actor: dict, now: str) -> dic
         raise ChoreError("That chore is not due on this day")
     if not can_do(chore, actor):
         raise ChoreError("That chore is not assigned to you", "unauthorized")
-    key = _key(chore_id, day)
+    key = _job_key(chore, day)
     inst = data["instances"].get(key)
     if inst and inst["status"] in ("done", "approved"):
         raise ChoreError("Already done", "conflict")
@@ -278,7 +311,7 @@ def approve(data: dict, chore_id: str, day: date, actor: dict, now: str) -> dict
     if actor["role"] != ROLE_ADULT:
         raise ChoreError("Only an adult can approve", "unauthorized")
     chore = _get_chore(data, chore_id)
-    key = _key(chore_id, day)
+    key = _job_key(chore, day)
     inst = data["instances"].get(key)
     if not inst or inst["status"] != "done":
         raise ChoreError("Nothing to approve", "conflict")
@@ -291,7 +324,7 @@ def approve(data: dict, chore_id: str, day: date, actor: dict, now: str) -> dict
 def reject(data: dict, chore_id: str, day: date, actor: dict, note: str = "") -> dict:
     if actor["role"] != ROLE_ADULT:
         raise ChoreError("Only an adult can send a chore back", "unauthorized")
-    key = _key(chore_id, day)
+    key = _job_key_for(data, chore_id, day)
     inst = data["instances"].get(key)
     if not inst or inst["status"] != "done":
         raise ChoreError("Nothing to send back", "conflict")
@@ -302,7 +335,7 @@ def reject(data: dict, chore_id: str, day: date, actor: dict, note: str = "") ->
 def reopen(data: dict, chore_id: str, day: date, actor: dict, now: str) -> dict:
     """Undo a completion. The person who did it can take back one that is waiting; an adult can undo an approved one
     (its points are taken back)."""
-    key = _key(chore_id, day)
+    key = _job_key_for(data, chore_id, day)
     inst = data["instances"].get(key)
     if not inst or inst["status"] not in ("done", "approved"):
         raise ChoreError("Nothing to undo", "conflict")
@@ -615,8 +648,8 @@ def due_reminders(data: dict, now: datetime, window_minutes: int = 15) -> list[d
     for chore in data["chores"]:
         if not chore.get("remind") or not chore.get("due_time") or not occurs_on(chore, today):
             continue
-        key = _key(chore["id"], today)
-        inst = data["instances"].get(key)
+        key = _key(chore["id"], today)               # reminded: each day of a weekend job, until it is done
+        inst = data["instances"].get(_job_key(chore, today))
         if data["reminded"].get(key) or (inst and inst["status"] in ("done", "approved")):
             continue
         hour, minute = (int(x) for x in chore["due_time"].split(":"))

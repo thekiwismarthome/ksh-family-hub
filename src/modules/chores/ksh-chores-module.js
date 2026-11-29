@@ -213,6 +213,11 @@ class KshChoresModule extends LitElement {
 
   _recurrenceText(rec = {}) {
     const days = (rec.days || []).map(d => DAY_NAMES[d]).join(', ');
+    if (rec.any) {
+      const weekend = sameDays(rec.days, WEEKENDS);
+      if (rec.type === 'custom' && rec.every > 1) return weekend ? `One weekend in every ${rec.every}` : `Once every ${rec.every} weeks: ${days}`;
+      return weekend ? 'Once each weekend' : `Once a week, any of: ${days}`;
+    }
     if (rec.type === 'weekly') return days ? `Weekly: ${days}` : 'Weekly';
     if (rec.type === 'once') return `Once, ${rec.date}`;
     if (rec.type === 'custom') {
@@ -227,6 +232,7 @@ class KshChoresModule extends LitElement {
   _overdue(chore, item) {
     if (!['open', 'rejected'].includes(item.status)) return false;
     if (item.date < todayIso()) return true;
+    if (item.until && item.until > todayIso()) return false;      // a weekend job still has days left
     if (!chore.due_time || item.date !== todayIso()) return false;
     return chore.due_time < nowHHMM();
   }
@@ -235,6 +241,10 @@ class KshChoresModule extends LitElement {
   _dayBefore(day) {
     const [y, m, d] = day.split('-').map(Number);
     return isoOf(new Date(y, m - 1, d - 1));
+  }
+
+  _weekday(day) {
+    return new Date(`${day}T12:00:00`).toLocaleDateString(this.hass.locale?.language || undefined, { weekday: 'long' });
   }
 
   _dateLabel(day) {
@@ -305,10 +315,15 @@ class KshChoresModule extends LitElement {
   }
 
   _setRecType(type) {
-    const keep = { days: this._draft.recurrence.days || [] };
+    const keep = { days: this._draft.recurrence.days || [], ...(this._draft.recurrence.any ? { any: true } : {}) };
     if (type === 'daily' || type === 'once') this._draft = { ...this._draft, recurrence: { type } };
     else if (type === 'weekly') this._draft = { ...this._draft, recurrence: { type, ...keep } };
     else this._draft = { ...this._draft, recurrence: { type: 'custom', every: this._draft.recurrence.every || 2, unit: this._draft.recurrence.unit || 'day', start: this._draft.start || todayIso(), ...keep } };
+  }
+
+  /** "Once is enough, on any of these days" needs a weekly repeat with more than one day. */
+  _canBeOnce(rec) {
+    return (rec.type === 'weekly' || (rec.type === 'custom' && rec.unit === 'week')) && (rec.days || []).length > 1;
   }
 
   async _saveChore() {
@@ -320,6 +335,7 @@ class KshChoresModule extends LitElement {
     if (rec.type === 'custom') rec.start = start;
     if (rec.type === 'weekly' && !(rec.days || []).length) rec.days = [todayWeekday()];
     if (rec.type === 'custom' && rec.unit === 'week' && !(rec.days || []).length) rec.days = [todayWeekday()];
+    if (!this._canBeOnce(rec)) delete rec.any;
     const fields = {
       name: d.name.trim(), emoji: d.emoji, points: Number(d.points) || 0, assignees: d.assignees, recurrence: rec, start,
       due_time: d.due_time || null, remind: !!d.remind && !!d.due_time, requires_approval: !!d.requires_approval, notes: d.notes || '',
@@ -727,6 +743,7 @@ class KshChoresModule extends LitElement {
             ${['done', 'approved'].includes(i.status) ? html`${this._person(i.done_by)?.name || 'Someone'} did it`
               : assignees.length ? assignees.map(p => p.name).join(', ') : 'Anyone'}
             ${i.date < todayIso() ? html` · <span class="late">${this._dateLabel(i.date)}</span>`
+              : i.until && i.until > i.date && ['open', 'rejected'].includes(i.status) ? html` · By ${this._weekday(i.until)}${c.due_time ? ` ${c.due_time}` : ''}`
               : c.due_time ? html` · <span class=${overdue ? 'late' : ''}>${overdue ? 'Was due' : 'Due'} ${c.due_time}</span>` : nothing}
             ${c.points ? html` · +${c.points} ★` : nothing}
           </small>
@@ -1199,7 +1216,13 @@ class KshChoresModule extends LitElement {
         <div class="seg">${[['daily', 'Daily'], ['weekly', 'Weekly'], ['custom', 'Custom'], ['once', 'Once']].map(([v, l]) => html`
           <button type="button" class="${rec.type === v ? 'on' : ''}" @click=${() => this._setRecType(v)}>${l}</button>`)}</div>
         ${rec.type === 'weekly' || (rec.type === 'custom' && rec.unit === 'week') ? html`
-          <div class="chips">${DAY_NAMES.map((n, i) => html`<button type="button" class="chip ${(rec.days || []).includes(i) ? 'on' : ''}" @click=${() => this._toggleDay(i)}>${n}</button>`)}</div>` : nothing}
+          <div class="chips">${DAY_NAMES.map((n, i) => html`<button type="button" class="chip ${(rec.days || []).includes(i) ? 'on' : ''}" @click=${() => this._toggleDay(i)}>${n}</button>`)}
+            <button type="button" class="chip ${rec.any && sameDays(rec.days, WEEKENDS) ? 'on' : ''}" @click=${() => this._setRec({ days: [...WEEKENDS], any: true })}>Weekend job</button>
+          </div>
+          ${this._canBeOnce(rec) ? html`
+            ${this._switchRow('Once is enough, on any of these days', !!rec.any, v => this._setRec({ any: v }))}
+            <small class="hint">${rec.any ? 'One job a week: doing it on any of these days finishes it. It is only late after the last of them.'
+              : 'A separate job on each of these days.'}</small>` : nothing}` : nothing}
         ${rec.type === 'custom' ? html`
           <div class="every">Every
             <input type="number" min="1" max="365" .value=${String(rec.every || 1)} @input=${e => this._setRec({ every: Number(e.target.value) || 1 })}>

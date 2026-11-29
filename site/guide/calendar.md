@@ -19,7 +19,7 @@ School, sport, dentist, birthdays and reminders in one place, with each person's
 
 ## Add an event
 
-Press **+** (top bar) → **Event**, or **Add** in the calendar. Choose:
+Press **⚡** (quick add, top bar) → **Event**, or **Add** in the calendar. Choose:
 
 - **Type**: School, Sport, Appointment, Reminder, Birthday, Family or Other. The type picks a colour and a starting emoji, and you can pick your own emoji.
 - **Who is it for**: one person, several, or nobody for the whole family.
@@ -29,7 +29,7 @@ Press **+** (top bar) → **Event**, or **Add** in the calendar. Choose:
 - **Reminder**: at the time, 10 or 30 minutes before, 1 hour before or 1 day before. It goes to the phone of each person it is for, or shows in Home Assistant's notifications. A `ksh_calendar_reminder` event fires too ([automations](./automations)).
 
 ::: tip Birthdays
-**+ → Birthdays** starts an all-day event that repeats every year.
+**⚡ → Birthdays** starts an all-day event that repeats every year.
 :::
 
 ## Chores in the calendar
