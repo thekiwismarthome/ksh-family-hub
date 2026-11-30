@@ -1,0 +1,8 @@
+openmoji-17.0.0-color.woff2
+
+Emoji by OpenMoji (https://openmoji.org), the open-source emoji and icon project.
+Version 17.0.0, font/OpenMoji-color-glyf_colr_0, unchanged.
+Source: https://github.com/hfg-gmuend/openmoji
+
+License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/

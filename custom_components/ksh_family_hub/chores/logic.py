@@ -13,6 +13,7 @@
   redemptions requests to spend points [{id, reward_id, name, emoji, cost, person_id, status, at, ...}]
   pocket    {person id: {enabled, period, points, amount (cents), account, since, settled}}   pocket money rules
   pocket_history  what each finished week or month earned and whether it paid
+  seasonal  {"enabled": bool, "handled": {suggestion id: {"how": "added"|"skipped", "on": date}}}   the list itself is in the card
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from typing import Any
 
 ROLE_ADULT, ROLE_CHILD, ROLE_GUEST = "adult", "child", "guest"
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+SUGGESTION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 
 
 class ChoreError(Exception):
@@ -640,6 +642,34 @@ def adjust_points(data: dict, person_id: str, points: int, reason: str, now: str
 # ---------------------------------------------------------------------------
 # Reminders and housekeeping
 # ---------------------------------------------------------------------------
+
+def seasonal(data: dict) -> dict:
+    """What this family did with the seasonal suggestions (on unless switched off)."""
+    stored = data.get("seasonal") or {}
+    return {"enabled": bool(stored.get("enabled", True)), "handled": dict(stored.get("handled") or {})}
+
+
+def set_seasonal(data: dict, today: date, item_id: str | None = None, how: str | None = None, on: str | None = None,
+                 enabled: bool | None = None) -> dict:
+    """Remember that a suggestion was added or skipped (`how` None forgets it), or switch suggestions on or off.
+
+    `on` is the date a chore was added for, so a job planned months ahead is not suggested again when its time comes.
+    """
+    state = seasonal(data)
+    if enabled is not None:
+        state["enabled"] = bool(enabled)
+    if item_id is not None:
+        if not SUGGESTION_RE.match(item_id):
+            raise ChoreError("Not a suggestion")
+        if how is None:
+            state["handled"].pop(item_id, None)
+        elif how in ("added", "skipped"):
+            state["handled"][item_id] = {"how": how, "on": (parse_date(on) if on else today).isoformat()}
+        else:
+            raise ChoreError("A suggestion is added or skipped")
+    data["seasonal"] = state
+    return state
+
 
 def due_reminders(data: dict, now: datetime, window_minutes: int = 15) -> list[dict]:
     """Chores whose due time has just passed today and are not done yet (each is returned once)."""

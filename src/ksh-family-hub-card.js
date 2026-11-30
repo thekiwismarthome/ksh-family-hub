@@ -13,6 +13,7 @@ import './hub/ksh-hub-settings.js';
 import './hub/ksh-hub-placeholder.js';
 import './hub/ksh-hub-sheets.js';
 import './kids/ksh-kids-card.js';                      // <ksh-family-hub-kids-core>, the kids' screen
+import { applyEmojiStyle, emojiStyle, saveEmojiStyle } from './hub/emoji-style.js';
 
 // Each part of the hub is its own file that loads the first time it is opened, so opening the hub is quick on a slow link.
 // The files are cached by the browser (their names change with their content).
@@ -63,6 +64,7 @@ export class KshFamilyHubCard extends LitElement {
     _moreOpen: { state: true },
     _theme: { state: true },
     _palette: { state: true },
+    _emoji: { state: true },
     _households: { state: true },
     _householdId: { state: true },
     _sheet: { state: true },
@@ -86,6 +88,7 @@ export class KshFamilyHubCard extends LitElement {
     this._moreOpen = false;
     this._theme = store.get(THEME_KEY) || 'dark';
     this._palette = themeId(store.get(PALETTE_KEY));
+    this._emoji = emojiStyle();
     this._households = [];
     this._householdId = null;
     this._sheet = null;
@@ -114,6 +117,7 @@ export class KshFamilyHubCard extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this.setAttribute('data-theme', this._palette);
+    applyEmojiStyle(this, this._emoji);
     this._ro = new ResizeObserver(entries => {
       const w = entries[0]?.contentRect?.width ?? 0;
       if (w) this._rail = w >= RAIL_MIN_WIDTH;
@@ -191,6 +195,7 @@ export class KshFamilyHubCard extends LitElement {
     if (more && !more._swipe) { more._swipe = true; enableSwipeClose(more, () => { this._moreOpen = false; }); }
     if (changed.has('_theme') || changed.has('hass')) this._applyMode();
     if (changed.has('_palette')) this.setAttribute('data-theme', this._palette);
+    if (changed.has('_emoji')) applyEmojiStyle(this, this._emoji);
     if (changed.has('_route') || changed.has('_gen') || changed.has('_info')) this._syncShoppingView();
     if (changed.has('_info') && this._info && !this._prefetched) { this._prefetched = true; this._prefetchModules(); }
   }
@@ -557,13 +562,14 @@ export class KshFamilyHubCard extends LitElement {
           @hub-open-settings=${() => this._setRoute('settings')}></ksh-hub-home>` : nothing}
 
       ${route === 'settings' ? html`
-        <ksh-hub-settings .hass=${this.hass} .info=${this._info} .theme=${this._theme} .palette=${this._palette}
+        <ksh-hub-settings .hass=${this.hass} .info=${this._info} .theme=${this._theme} .palette=${this._palette} .emoji=${this._emoji}
           .cardVersion=${CARD_VERSION} .applying=${this._applying} .applyError=${this._applyError}
           .prefs=${this._prefs} .people=${this._people} .order=${this._menuItems.map(i => i.id)}
           @hub-order=${e => this._saveOrder(e.detail.order)}
           @hub-access=${e => this._saveAccess(e.detail.person, e.detail.hidden)}
           @hub-theme=${e => this._setTheme(e.detail.theme)}
           @hub-palette=${e => { this._palette = e.detail.palette; store.set(PALETTE_KEY, this._palette); }}
+          @hub-emoji=${e => { this._emoji = e.detail.style; saveEmojiStyle(this._emoji); }}
           @hub-config=${e => this._applyConfig(e.detail)}
           @hub-back=${() => this._setRoute('home')}></ksh-hub-settings>` : nothing}
 
@@ -695,7 +701,7 @@ export class KshFamilyHubCard extends LitElement {
       position: relative;
       overflow: hidden;
       background: var(--hub-bg);
-      font-family: var(--paper-font-body1_-_font-family, 'Roboto', system-ui, sans-serif);
+      font-family: var(--ksh-emoji-font, ksh-device-emoji), var(--paper-font-body1_-_font-family, 'Roboto', system-ui, sans-serif);
       box-sizing: border-box;
       border-radius: var(--ha-card-border-radius, 12px);
     }

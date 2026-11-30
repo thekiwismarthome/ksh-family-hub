@@ -20,7 +20,7 @@ def async_register_commands(hass) -> None:
         ws_complete, ws_approve, ws_reject, ws_reopen,
         ws_add_routine, ws_update_routine, ws_delete_routine, ws_routine_step, ws_adjust, ws_set_celebration,
         ws_add_reward, ws_update_reward, ws_delete_reward, ws_redeem, ws_approve_redemption, ws_decline_redemption,
-        ws_cancel_redemption, ws_set_pocket,
+        ws_cancel_redemption, ws_set_pocket, ws_set_seasonal,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -117,6 +117,7 @@ async def ws_get_state(hass, connection, msg) -> None:
         "redemptions": data["redemptions"][-60:],
         "pocket": logic.pocket_progress(data, _today(), local_date),
         "pocket_history": data["pocket_history"][-30:],
+        "seasonal": logic.seasonal(data),
     })
 
 
@@ -396,4 +397,17 @@ async def ws_set_pocket(hass, connection, msg) -> None:
     def action(data, actor):
         data["pocket"][msg["person_id"]] = logic.clean_pocket(msg, data["pocket"].get(msg["person_id"]), _today())
         return {"pocket": data["pocket"][msg["person_id"]]}
+    await _mutate(hass, connection, msg, action, adult_only=True)
+
+
+# ---- seasonal suggestions (adults) -----------------------------------------
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/seasonal/set", vol.Optional("item_id"): str, vol.Optional("how"): vol.Any(None, str),
+    vol.Optional("on"): str, vol.Optional("enabled"): bool, **AS,
+})
+@websocket_api.async_response
+async def ws_set_seasonal(hass, connection, msg) -> None:
+    def action(data, actor):
+        return {"seasonal": logic.set_seasonal(data, _today(), msg.get("item_id"), msg.get("how"), msg.get("on"), msg.get("enabled"))}
     await _mutate(hass, connection, msg, action, adult_only=True)

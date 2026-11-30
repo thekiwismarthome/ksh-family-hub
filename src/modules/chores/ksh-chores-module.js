@@ -4,6 +4,7 @@ import { setActing, setToken, resolveActing, actingMsg } from '../../hub/actor.j
 import { loadEvents, timeLabel, iso as isoOf } from '../calendar/data.js';
 import { celebrate, CELEBRATIONS, DEFAULT_CELEBRATION } from '../../hub/celebrate.js';
 import { CHORE_TEMPLATES, ROUTINE_TEMPLATES, REWARD_TEMPLATES, EMOJIS, DAY_NAMES } from './templates.js';
+import { bySeason, comingWeekend, jobState, monthsText, nextDate, suggestions, SEASONAL_POINTS } from './seasonal.js';
 import { money, parseMoney, moneyInput } from '../../hub/money.js';
 import { avatar, avatarCss } from '../../hub/avatar.js';
 import '../../hub/emoji-picker.js';
@@ -351,6 +352,82 @@ class KshChoresModule extends LitElement {
     if (res) this._closeSheet();
   }
 
+  // ---- seasonal suggestions ----------------------------------------------------------
+
+  /** Homes north of the equator have the seasons the other way round. */
+  get _north() { return (this.hass?.config?.latitude ?? -1) > 0; }
+
+  get _seasonal() { return this._state?.seasonal; }
+
+  /** One tap: a one-off chore for the coming weekend (or, for a job out of season, the first Saturday of its next month). */
+  async _addSeasonal(job) {
+    if (this._addingJob) return;
+    this._addingJob = job.id;
+    try {
+      const date = nextDate(job.months, todayIso());
+      const res = await this._call('chores/add', {
+        name: job.name, emoji: job.emoji, points: SEASONAL_POINTS, assignees: [], recurrence: { type: 'once', date }, start: date,
+        due_time: null, remind: false, requires_approval: true, notes: job.hint,
+      });
+      if (!res) return;
+      await this._markSeasonal(job.id, 'added', date);
+      this._say(`Added for ${this._longDate(date)}. Change it under Chores.`);
+    } finally { this._addingJob = null; }
+  }
+
+  async _markSeasonal(itemId, how, on) {
+    this._patchState(s => {
+      const handled = { ...(s.seasonal?.handled || {}) };
+      if (how) handled[itemId] = { how, on: on || todayIso() }; else delete handled[itemId];
+      return { ...s, seasonal: { ...s.seasonal, handled } };
+    });
+    await this._call('seasonal/set', { item_id: itemId, how, ...(on ? { on } : {}) });
+  }
+
+  _longDate(day) {
+    return new Date(`${day}T12:00:00`).toLocaleDateString(this.hass.locale?.language || undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  _seasonalCard() {
+    if (!this._isAdult || !this._seasonal?.enabled) return nothing;
+    const now = suggestions(this._seasonal.handled, todayIso(), this._north);
+    if (!now.length) return nothing;
+    return html`
+      <h3>In season now <span class="count">${now.length}</span></h3>
+      <div class="card seasonal">
+        ${now.slice(0, 3).map(j => html`
+          <div class="item small">
+            <span class="emoji">${j.emoji}</span>
+            <span class="txt"><b>${j.name}</b>${j.hint ? html`<small>${j.hint}</small>` : nothing}</span>
+            <button class="mini ok round" @click=${() => this._addSeasonal(j)} aria-label="Add ${j.name} as a chore" title="Add as a chore"><ha-icon icon="mdi:plus"></ha-icon></button>
+            <button class="mini round" @click=${() => this._markSeasonal(j.id, 'skipped')} aria-label="Not this year: ${j.name}" title="Not this year"><ha-icon icon="mdi:close"></ha-icon></button>
+          </div>`)}
+      </div>
+      <button class="link" @click=${() => { this._sheet = { type: 'seasonal' }; }}><ha-icon icon="mdi:sprout-outline"></ha-icon>All seasonal jobs</button>`;
+  }
+
+  _seasonalSheet() {
+    const today = todayIso();
+    const handled = this._seasonal?.handled;
+    const month = Number(today.slice(5, 7));
+    return html`${this._title('Seasonal jobs')}
+      <p class="muted">Add puts a job on the chore list for the next weekend that suits it.</p>
+      ${bySeason(today, this._north).map(({ season, jobs }) => html`
+        <h4>${season}</h4>
+        <div class="card">${jobs.map(j => {
+          const state = jobState(handled, j.id, today);
+          return html`
+            <div class="item small">
+              <span class="emoji">${j.emoji}</span>
+              <span class="txt"><b>${j.name}</b>
+                <small>${j.months.includes(month) ? html`<span class="now">Now</span> · ` : nothing}${monthsText(j.months)}${j.hint ? ` · ${j.hint}` : ''}</small></span>
+              ${state === 'added' ? html`<button class="pill okp" @click=${() => this._markSeasonal(j.id, null)} title="Show the Add button again">✓ Added</button>`
+                : state === 'skipped' ? html`<button class="mini" @click=${() => this._markSeasonal(j.id, null)}>Skipped · undo</button>`
+                : html`<button class="mini ok" @click=${() => this._addSeasonal(j)} aria-label="Add ${j.name} as a chore"><ha-icon icon="mdi:plus"></ha-icon>Add</button>`}
+            </div>`;
+        })}</div>`)}`;
+  }
+
   // ---- routine editor and runner -----------------------------------------------------
 
   _newRoutineFrom(template) {
@@ -654,6 +731,8 @@ class KshChoresModule extends LitElement {
 
       ${seg === 'calendar' || seg === 'all' ? this._calendarToday(seg === 'calendar') : nothing}
 
+      ${showChores ? this._seasonalCard() : nothing}
+
       ${showChores && done.length ? html`<h3>Done</h3><div class="card">${done.map(i => this._item(i))}</div>` : nothing}`;
   }
 
@@ -779,6 +858,7 @@ class KshChoresModule extends LitElement {
             ${this._isAdult ? html`<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon>` : nothing}
           </button>`; })}</div>`
         : html`<div class="empty"><span>🧹</span><p>No chores yet.</p>${this._isAdult ? html`<button class="primary" @click=${() => { this._sheet = { type: 'pick' }; }}>Add the first one</button>` : nothing}</div>`}
+      ${this._isAdult ? html`<button class="link" @click=${() => { this._sheet = { type: 'seasonal' }; }}><ha-icon icon="mdi:sprout-outline"></ha-icon>Seasonal jobs</button>` : nothing}
       ${!this._isAdult ? html`<p class="muted">Only an adult can add or change chores.</p>` : nothing}`;
   }
 
@@ -1017,6 +1097,10 @@ class KshChoresModule extends LitElement {
         <p class="muted">${this._canSwitch ? 'Tap the name at the top to say who is using this device.' : 'You are signed in as yourself, so chores are always done as you.'}</p>`}
 
       ${this._celebrationSection()}
+      ${this._isAdult && this._seasonal ? html`
+        <h3>Seasonal jobs</h3>
+        ${this._switchRow('Suggest jobs for this time of year', this._seasonal.enabled, v => this._call('seasonal/set', { enabled: v }))}
+        <p class="muted">Shows <i>In season now</i> on the Today page, for adults, for everyone in the home to share.</p>` : nothing}
       ${this._kidsSection()}
 
       <h3>People</h3>
@@ -1059,6 +1143,7 @@ class KshChoresModule extends LitElement {
         ${t === 'reward-pick' ? this._rewardPick() : nothing}
         ${t === 'reward' ? this._rewardSheet() : nothing}
         ${t === 'pocket' ? this._pocketSheet() : nothing}
+        ${t === 'seasonal' ? this._seasonalSheet() : nothing}
       </section>`;
   }
 
@@ -1164,6 +1249,9 @@ class KshChoresModule extends LitElement {
     return html`${this._title('Add a chore')}
       <button class="row" @click=${() => this._newChoreFrom(null)}>
         <span class="ico">✏️</span><span class="txt"><b>Create your own</b><small>Name it, pick an emoji and points</small></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon>
+      </button>
+      <button class="row" @click=${() => { this._sheet = { type: 'seasonal' }; }}>
+        <span class="ico">🌱</span><span class="txt"><b>Seasonal jobs</b><small>Garden and home jobs for this time of year</small></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon>
       </button>
       <h3>Standard chores</h3>
       <input class="search" placeholder="Search chores" .value=${this._search} @input=${e => { this._search = e.target.value; }}>
@@ -1420,6 +1508,7 @@ class KshChoresModule extends LitElement {
     .item:last-child { border-bottom: none; }
     .item.small { padding: 9px 14px; }
     .item.btn:hover:not([disabled]) { background: var(--hub-surface-2); }
+    .txt .now { color: var(--hub-accent-2); font-weight: 800; }
     .item.done .txt b, .item.approved .txt b { text-decoration: line-through; opacity: .65; }
     .emoji { font-size: 28px; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--hub-surface-2); flex: none; }
     .emoji.big { width: 50px; height: 50px; font-size: 32px; }
@@ -1436,6 +1525,7 @@ class KshChoresModule extends LitElement {
     .pill.okp { color: var(--hub-accent-2); border-color: color-mix(in srgb, var(--hub-accent-2) 55%, transparent); }
     .mini { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--hub-border); background: var(--hub-surface-2); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: 13px; --mdc-icon-size: 18px; flex: none; }
     .mini.ok { background: var(--hub-accent); color: var(--hub-accent-ink); border-color: transparent; }
+    .mini.round { width: 40px; height: 40px; padding: 0; justify-content: center; --mdc-icon-size: 20px; }
     .chev { color: var(--hub-muted); --mdc-icon-size: 22px; flex: none; }
     .empty { text-align: center; padding: 26px 10px; color: var(--hub-muted); }
     .empty span { font-size: 44px; }

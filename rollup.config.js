@@ -29,6 +29,10 @@ function copyAssets() {
     name: 'copy-assets',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'ksh-logo.png', source: readFileSync('src/assets/ksh-logo.png') });
+      // OpenMoji (CC BY-SA 4.0), downloaded by a browser only when someone chooses it in the settings
+      for (const name of ['openmoji-17.0.0-color.woff2', 'OPENMOJI-LICENSE.txt']) {
+        this.emitFile({ type: 'asset', fileName: `fonts/${name}`, source: readFileSync(`src/assets/fonts/${name}`) });
+      }
     },
   };
 }

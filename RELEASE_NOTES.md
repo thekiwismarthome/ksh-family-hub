@@ -2,6 +2,23 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.1
+
+**Seasonal jobs**
+- **In season now** on the Chores **Today** screen suggests up to three home and garden jobs for this time of year. Adults see it. **+** adds a one-off chore for the coming weekend; **✕** hides that job until next year.
+- **All seasonal jobs** lists all 44 by season. A job added out of season is dated for the first weekend of its next month.
+- The months suit New Zealand and the southern hemisphere, and move by six for homes north of the equator.
+- Switch the suggestions off in the Chores settings (**Suggest jobs for this time of year**).
+
+**OpenMoji (optional)**
+- **Settings → Emoji** lets each device show [OpenMoji](https://openmoji.org) in place of its own emoji, including on the kids screen. The device's emoji stay the default.
+- About 1 MB is downloaded from your Home Assistant, only once OpenMoji is chosen.
+- OpenMoji is by the OpenMoji project, licensed CC BY-SA 4.0.
+
+Both are in the web hub; the phone app does not show them yet.
+
+Restart Home Assistant after updating.
+
 ## 2026.11.6
 
 **Shopping**

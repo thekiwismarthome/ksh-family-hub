@@ -19,13 +19,13 @@ chores, a calendar and pocket money.
 | **Home** | Today at a glance: open shopping items, tonight's dinner, chores to do, shortcuts |
 | **Shopping** | Shared real-time lists, a product catalogue, supermarkets, loyalty cards, households, tiles or list view |
 | **Meals** | Recipes (import from a website or Recipe Keeper), a weekly meal planner, cooking timers, tiles or list view |
-| **Chores** | Assign chores to one person, several or anyone; repeat daily, weekly or custom; children tick, adults approve; routines with steps for certain days; points, rewards to spend them on, and reminders |
+| **Chores** | Assign chores to one person, several or anyone; repeat daily, weekly or custom; children tick, adults approve; routines with steps for certain days; seasonal home and garden suggestions; points, rewards to spend them on, and reminders |
 | **Calendar** | Family events (school, sport, appointments, birthdays, reminders), month / week / day / agenda, your chores and Home Assistant calendars alongside, with each person's picture and colour |
 | **Finance** | Pocket money: a Cash and a Bank account for each child, what was spent on what, and rules that turn points into pocket money each week or month |
 | **Kids screen** | A big, colourful screen for one child (chores, routines, stars, rewards) for a bedside display or wall tablet |
 | **People** | Adults, children and guests, each with a preferred name, an emoji or picture, a colour and an optional PIN. Children do not need a Home Assistant login |
 
-Ten colour themes (each in light and dark), a searchable emoji picker, and every part can be switched off.
+Ten colour themes (each in light and dark), a searchable emoji picker, a choice of emoji style (your device’s or OpenMoji), and every part can be switched off.
 
 ## Install (HACS)
 
@@ -95,9 +95,12 @@ npm install
 npm run build        # writes custom_components/ksh_family_hub/www/
 node tools/gen-themes.mjs   # after changing a palette
 node tools/gen-emoji.mjs    # after updating emojibase-data
+node tools/gen-openmoji-range.mjs   # also after updating emojibase-data
 ```
 
 ## Licence
 
 MIT. The shopping product icons are by [icons8](https://icons8.com) and need attribution under their free licence.
 The emoji names and keywords come from the Unicode CLDR via [emojibase](https://emojibase.dev).
+The optional emoji set is [OpenMoji](https://openmoji.org) 17.0.0, bundled unchanged under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

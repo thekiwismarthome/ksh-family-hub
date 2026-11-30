@@ -35,6 +35,18 @@ Some jobs just need doing **once**, on any of a few days: mowing the lawn "this 
 
 Without the switch, a chore on Saturday and Sunday is two separate jobs.
 
+## Seasonal jobs
+
+The hub suggests home and garden jobs for the time of year, such as trimming the hedges, planting vegetables or feeding the citrus.
+
+- **In season now** on the Today screen shows adults up to three of them. Tap **+** to add one to the chore list for the coming weekend, or **✕** if you are not doing it this year.
+- **All seasonal jobs** (also under **Chores → Seasonal jobs**) lists all 44 by season. Adding one that is not in season yet puts it on the first weekend of its next month.
+- An added job is an ordinary one-off chore: open it under **Chores** to change the day, the points or who does it.
+- A job you added or skipped is suggested again next year.
+- Switch the suggestions off under the Chores **settings gear**.
+
+The list is written for New Zealand. Where your Home Assistant location is north of the equator, the months are moved by half a year.
+
 ## The Today screen
 
 The switch at the top shows **All**, **Chores**, **Routines** or **Calendar**. Adults also get a row of people to look at one person at a time.

@@ -31,6 +31,12 @@ Menu (☰, top right) → **Settings**.
 
 The themes come from the [mobile app colour palettes on paletadecolores.org](https://paletadecolores.org/en/mobile-app-color-palette.html); the dark versions are made from them with the tint toned down.
 
+## Emoji
+
+Under **Settings → Emoji**, choose **This device's** emoji (the standard) or [OpenMoji](https://openmoji.org), an open set that looks the same on every phone and tablet. The choice is kept on each device, and the kids' screen on that device follows it. OpenMoji is downloaded (about 1 MB) only when you choose it.
+
+OpenMoji is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Order the menu
 
 **Menu** in Settings lists every part. Use the arrows to **move** one up or down and the switch to **show or hide** it. The first three after Home appear in the phone's bottom bar, the rest in **More**.

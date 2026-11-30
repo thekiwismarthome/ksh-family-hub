@@ -509,11 +509,13 @@ class ShoppingListManagerCard extends LitElement {
     // Font: each design has its own typeface unless the user picked one in Appearance > Font Family
     const chosen = this.settings.fontFamily;
     const design = DESIGN_FONTS[ui];
+    // (the first name lets the hub's emoji choice apply inside this font list; see hub/emoji-style.js)
+    const withEmoji = stack => `var(--ksh-emoji-font, ksh-device-emoji), ${stack}`;
     if (chosen && chosen !== 'system') {
-      this.style.setProperty('--slm-font', chosen);
+      this.style.setProperty('--slm-font', withEmoji(chosen));
     } else if (design) {
       ensureFontLoaded(design.url);
-      this.style.setProperty('--slm-font', design.stack);
+      this.style.setProperty('--slm-font', withEmoji(design.stack));
     } else {
       this.style.removeProperty('--slm-font');
     }

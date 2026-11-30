@@ -16,6 +16,7 @@ import { hassMatters } from '../hub/hass-util.js';
 import { loadPeople } from '../hub/people-api.js';
 
 import { setTimeZone, todayIso, todayWeekday as weekday } from '../hub/clock.js';
+import { applyEmojiStyle } from '../hub/emoji-style.js';
 const TOKEN_KEY = id => `ksh_kids_token_${id}`;
 const readToken = id => { try { return localStorage.getItem(TOKEN_KEY(id)) || null; } catch { return null; } };
 const saveToken = (id, t) => { try { if (t) localStorage.setItem(TOKEN_KEY(id), t); else localStorage.removeItem(TOKEN_KEY(id)); } catch { /* ignore */ } };
@@ -69,6 +70,7 @@ class KshKidsCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    applyEmojiStyle(this);
     this._tick = setInterval(() => {
       const today = todayIso();
       if (today !== this._day) { this._day = today; this._load(); }
@@ -410,7 +412,7 @@ class KshKidsCard extends LitElement {
 
   static styles = [avatarCss, css`
     :host { display: block; position: relative; overflow: hidden; border-radius: var(--ha-card-border-radius, 24px);
-      font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif; }
+      font-family: var(--ksh-emoji-font, ksh-device-emoji), ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif; }
     * { box-sizing: border-box; }
     button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .root { position: relative; display: flex; flex-direction: column; min-height: 480px; height: var(--kids-height, calc(100dvh - var(--header-height, 56px) - 16px)); color: #fff; padding: 18px 18px 14px;

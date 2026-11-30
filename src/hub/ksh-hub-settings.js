@@ -20,6 +20,7 @@ class KshHubSettings extends LitElement {
     info: { type: Object },
     theme: { type: String },
     palette: { type: String },
+    emoji: { type: String },
     cardVersion: { type: String },
     prefs: { type: Object },
     people: { type: Array },
@@ -168,10 +169,23 @@ class KshHubSettings extends LitElement {
         </section>
         <p class="note">Each theme has a light and a dark version. Dark or Light above (or Match Home Assistant) decides which one you see.</p>
 
+        <h3>Emoji</h3>
+        <section class="card">
+          <div class="seg" role="radiogroup" aria-label="Emoji style">
+            ${[['device', 'This device’s'], ['openmoji', 'OpenMoji']].map(([val, label]) => html`
+              <button role="radio" aria-checked=${(this.emoji || 'device') === val ? 'true' : 'false'}
+                class=${(this.emoji || 'device') === val ? 'sel' : ''} @click=${() => this._emit('hub-emoji', { style: val })}>${label}</button>`)}
+          </div>
+          <div class="sample" aria-hidden="true">🍋 🧹 🐶 🌱 🛒 🎉 🍕 ⭐</div>
+        </section>
+        <p class="note">Chosen for this device. <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a> is an open emoji set that looks the same everywhere
+          (licence <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
+
         <h3>About</h3>
         <section class="card about">
           <div><span>Integration</span><b>${this.info?.version ?? '—'}</b></div>
           <div><span>Card</span><b>${this.cardVersion ?? '—'}</b></div>
+          <div><span>OpenMoji emoji</span><b>openmoji.org · CC BY-SA 4.0</b></div>
           ${Object.entries(this.info?.imported || {}).map(([part, files]) => html`
             <div><span>Imported ${part === 'recipes' ? 'recipes' : 'shopping'} data</span><b>${files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'none found'}</b></div>`)}
           ${Object.entries(this.info?.pictures || {}).map(([part, done]) => html`
@@ -233,6 +247,8 @@ class KshHubSettings extends LitElement {
     @keyframes spin { to { transform: rotate(360deg); } }
     .note { margin: 8px 4px 0; font-size: 12.5px; color: var(--hub-muted); }
     .note.err { color: #f0a050; }
+    .note a { color: var(--hub-accent); }
+    .sample { padding: 4px 12px 14px; text-align: center; font-size: 28px; line-height: 1.5; }
     .seg { display: flex; gap: 6px; padding: 8px; }
     .seg button {
       flex: 1; border: none; border-radius: 13px; padding: 10px 6px; cursor: pointer; font-weight: 700; font-size: 13px;
