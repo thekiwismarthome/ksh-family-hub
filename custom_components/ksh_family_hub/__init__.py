@@ -26,7 +26,7 @@ from .const import (
     MODULE_SHOPPING,
     OPTION_HIDDEN_ITEMS,
 )
-from . import households, people, prefs
+from . import households, pairing, people, prefs
 from .migrate import async_import_legacy_storage, async_import_report
 from .picture_folders import async_move_pictures, async_picture_report
 
@@ -170,6 +170,7 @@ def _register_hub_commands(hass: HomeAssistant) -> None:
     households.async_register_commands(hass)
     people.async_register_commands(hass)
     prefs.async_register_commands(hass)
+    pairing.async_register(hass)
     from .sync import handlers as sync_handlers
     sync_handlers.async_register_commands(hass)
 

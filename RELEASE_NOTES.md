@@ -2,6 +2,16 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.2
+
+**Connect the phone and tablet app with a QR code**
+- **Settings → Phone and tablet app → Show QR code** (administrators). Scan it from the app's *Home Assistant* screen (needs app version 2026.12.1 or newer). The code works once and for five minutes, then it is useless, so a photo of the screen taken later does nothing.
+- The app gets an access token of its own. It appears under your profile → **Security** in Home Assistant with the device's name; delete it there to disconnect that device.
+- Restart Home Assistant after updating (this adds a small connection address, `/api/ksh_family_hub/pair`, that works only with a valid code).
+
+**Fix**
+- The fourth Chores tab (**Points**) was cut off on narrow phones. With four tabs the ones not in use now show as icons there.
+
 ## 2026.12.1
 
 **Seasonal jobs**

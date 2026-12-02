@@ -551,7 +551,9 @@ export class KshFamilyHubCard extends LitElement {
     // three tabs plus buttons do not fit a phone as words: the tabs not in use become icons there
     // the same on a settings page, where the gear carries the word "Settings"
     const inSettings = sub === 'settings';
-    const crowded = (actions.length > 0 || inSettings) && tabs?.filter(t => t.view !== 'settings').length >= 3;
+    // four tabs (Chores has Today, Chores, Routines and Points) do not fit a phone as words either, even with no buttons
+    const tabCount = tabs?.filter(t => t.view !== 'settings').length || 0;
+    const crowded = ((actions.length > 0 || inSettings) && tabCount >= 3) || tabCount >= 4;
     const dark = this._dark;
     const ui = 'compact';
 

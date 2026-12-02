@@ -29,12 +29,75 @@ class KshHubSettings extends LitElement {
     applyError: { type: String },
     _error: { state: true },
     _who: { state: true },
+    _pair: { state: true },
   };
 
   constructor() {
     super();
     this._error = null;
     this._who = null;
+    this._pair = null;
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this._pair) this._closePair();
+  }
+
+  // ---- connect the phone and tablet app -------------------------------------------------------
+
+  /** A one-time code for the app, shown as a QR code for five minutes. The app trades the code for its own access token. */
+  async _showPair() {
+    this._error = null;
+    this._pair = { busy: true };
+    try {
+      const r = await this.hass.callWS({ type: 'ksh_family_hub/pairing/create', origin: window.location.origin });
+      const text = `kshhub://pair?c=${encodeURIComponent(r.code)}${r.addresses.map(a => `&a=${encodeURIComponent(a)}`).join('')}`;
+      const { default: qrcode } = await import('qrcode-generator');
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const until = Date.now() + r.expires_in * 1000;
+      this._pair = { image: qr.createDataURL(Math.max(3, Math.floor(280 / qr.getModuleCount())), 8), until, left: r.expires_in, addresses: r.addresses };
+      clearInterval(this._pairTimer);
+      this._pairTimer = setInterval(() => {
+        const left = Math.round((until - Date.now()) / 1000);
+        if (left <= 0) this._closePair(); else this._pair = { ...this._pair, left };
+      }, 1000);
+    } catch (err) {
+      this._pair = null;
+      this._error = err?.message || 'Could not make a QR code';
+    }
+  }
+
+  _closePair() {
+    clearInterval(this._pairTimer);
+    const open = !!this._pair?.image;
+    this._pair = null;
+    if (open) this.hass.callWS({ type: 'ksh_family_hub/pairing/cancel' }).catch(() => {});
+  }
+
+  _app() {
+    const p = this._pair;
+    const mins = p?.left != null ? `${Math.floor(p.left / 60)}:${String(p.left % 60).padStart(2, '0')}` : '';
+    return html`
+      <h3>Phone and tablet app</h3>
+      <section class="card app">
+        ${p?.image ? html`
+          <div class="qr">
+            <img src=${p.image} alt="QR code to connect the app" width="280" height="280">
+            <p><b>Open the app, go to Home Assistant, and choose Scan QR code.</b></p>
+            <p class="muted">Works once, for ${mins} more. ${p.addresses.length ? `The app will try ${p.addresses.join(', ')}.` : ''}</p>
+            <button class="plain" @click=${() => this._closePair()}>Close</button>
+          </div>` : html`
+          <div class="row">
+            <span class="dot"><ha-icon icon="mdi:qrcode-scan"></ha-icon></span>
+            <div class="txt"><div class="name">Connect a phone or tablet</div>
+              <div class="desc">Shows a QR code that the KSH Family Hub app scans. It works once and for five minutes.</div></div>
+            <button class="plain" ?disabled=${p?.busy} @click=${() => this._showPair()}>${p?.busy ? 'Making…' : 'Show QR code'}</button>
+          </div>`}
+      </section>
+      <p class="note">The app gets its own access token, listed under your profile → Security in Home Assistant with the device's name. Delete it there to disconnect that device.</p>`;
   }
 
   get _isAdmin() { return !!this.hass?.user?.is_admin; }
@@ -150,6 +213,8 @@ class KshHubSettings extends LitElement {
 
         ${admin ? this._access() : nothing}
 
+        ${admin ? this._app() : nothing}
+
         <h3>Appearance</h3>
         <section class="card">
           <div class="seg" role="radiogroup" aria-label="Colour mode">
@@ -258,6 +323,12 @@ class KshHubSettings extends LitElement {
     .about div { display: flex; justify-content: space-between; padding: 13px 16px; font-size: 14px; }
     .about div + div { border-top: 1px solid var(--hub-border); }
     .about span { color: var(--hub-muted); }
+    .plain { border: 1px solid var(--hub-border); background: var(--hub-surface-2); color: var(--hub-text); border-radius: 999px; padding: 9px 16px; font-weight: 700; cursor: pointer; flex: none; }
+    .plain[disabled] { opacity: .5; cursor: default; }
+    .qr { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 16px; text-align: center; }
+    .qr img { width: min(280px, 100%); height: auto; border-radius: 12px; background: #fff; image-rendering: pixelated; }
+    .qr p { margin: 4px 0 0; font-size: 14px; }
+    .qr .muted { color: var(--hub-muted); font-size: 12.5px; }
   `];
 }
 
