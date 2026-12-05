@@ -52,6 +52,28 @@ style: galaxy                               # optional: galaxy, candy, ocean, ju
 
 The kids screen also opens full screen, with no dashboard, at `/ksh-family-hub?kids=Mia`.
 
+### Ask Assist (or your AI agent) about the family
+
+The hub adds entities to Home Assistant, all on the **KSH Family Hub** device:
+
+| Entity | What it holds |
+|---|---|
+| `calendar.ksh_family_hub_family_calendar` | The family's events (who they are for, where, notes) |
+| `calendar.ksh_family_hub_meal_plan` | The meal plan, at the usual time of each meal |
+| `todo.ksh_family_hub_chores_today` | Today's chores and routines, done or not, plus chores still late from earlier days (read only) |
+| `todo.ksh_family_hub_<list>` | Each shopping list shared with everyone: add, tick off and remove items |
+| `sensor.ksh_family_hub_dinner_tonight` | What's planned for dinner |
+| `sensor.ksh_family_hub_today_in_the_calendar` | Today's events in one line |
+| `sensor.ksh_family_hub_chores_left_today` | How many chores are left, and which |
+| `sensor.ksh_family_hub_<name>_s_points` | Each child's points |
+
+People are named by **first name only**. Nothing about **money** (pocket money, accounts) is ever put in an entity.
+Private shopping lists are left out.
+
+To let Assist or an AI agent (OpenAI, Anthropic, Google, Ollama…) use them, go to **Settings → Voice assistants →
+Expose** and expose the ones you want. Then ask things like *"what's on tomorrow?"*, *"what chores are left?"*,
+*"what's for dinner?"* or *"add milk to the groceries list"*.
+
 ### Already using Recipe Manager / Shopping List Manager?
 
 The first time each part starts, KSH Family Hub **imports** your data from `.storage/recipe_manager.*` and

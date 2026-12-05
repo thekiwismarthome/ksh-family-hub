@@ -34,7 +34,8 @@ class SLMHaSyncSettings extends LitElement {
   _loadTodoEntities() {
     if (!this.hass?.states) return;
     this._todoEntities = Object.entries(this.hass.states)
-      .filter(([entityId]) => entityId.startsWith('todo.'))
+      // the hub's own to-do lists are these lists already: linking one to itself would copy every item twice
+      .filter(([entityId]) => entityId.startsWith('todo.') && this.hass.entities?.[entityId]?.platform !== 'ksh_family_hub')
       .map(([entityId, state]) => ({
         entityId,
         name: state.attributes?.friendly_name || entityId,

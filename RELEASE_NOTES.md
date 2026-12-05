@@ -2,6 +2,18 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.3
+
+**Ask Assist or your AI agent about the family**
+- New entities on the **KSH Family Hub** device: the **family calendar** and the **meal plan** as calendars, **today's
+  chores** and each **shared shopping list** as to-do lists, and sensors for **dinner tonight**, **today in the
+  calendar**, **chores left today** and each child's **points**.
+- Expose them under **Settings → Voice assistants → Expose**, then ask *"what's on this week?"*, *"what chores are left
+  today?"*, *"what's for dinner?"* or *"add bread to the groceries list"*.
+- People are named by first name only. Nothing about money is put in any entity. Private shopping lists are left out.
+- A shopping list can no longer be linked (Shopping settings → Home Assistant sync) to the hub's own to-do list for it.
+- Restart Home Assistant after updating.
+
 ## 2026.12.2
 
 **Connect the phone and tablet app with a QR code**

@@ -32,7 +32,7 @@ from .picture_folders import async_move_pictures, async_picture_report
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
 
 
 def _read_version() -> str:
