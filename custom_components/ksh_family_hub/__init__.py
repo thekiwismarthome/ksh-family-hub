@@ -111,6 +111,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if modules[MODULE_FINANCE]:
         from . import family_finance
         unsubs.extend(await family_finance.async_setup_module(hass, version))
+        # tools for AI agents: pocket money goes to the screen that was asked, never to the AI
+        from . import llm_api
+        try:
+            unsubs.append(llm_api.async_register(hass))
+        except Exception:  # noqa: BLE001 - already registered (a reload), or this Home Assistant has no LLM APIs
+            _LOGGER.debug("KSH Family Hub AI tools not registered", exc_info=True)
 
     entry.async_on_unload(entry.add_update_listener(_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

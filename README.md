@@ -74,6 +74,13 @@ To let Assist or an AI agent (OpenAI, Anthropic, Google, Ollama…) use them, go
 Expose** and expose the ones you want. Then ask things like *"what's on tomorrow?"*, *"what chores are left?"*,
 *"what's for dinner?"* or *"add milk to the groceries list"*.
 
+**Pocket money stays off the AI.** With Finance switched on, the hub also adds **KSH Family Hub** to the
+AI tools an agent can use (Settings → Devices & services → your AI integration → the agent → *AI tools*). Tick it,
+and when someone asks *"how much pocket money does Mia have?"* the agent never sees an amount: it replies *"I can't
+answer that but it is now displaying"* and the balances appear on the screen of the device that was asked (a
+[Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) screen, or one in the same room as the speaker that
+heard it), or as a notification in Home Assistant. It is also told to name people by first name only.
+
 ### Already using Recipe Manager / Shopping List Manager?
 
 The first time each part starts, KSH Family Hub **imports** your data from `.storage/recipe_manager.*` and

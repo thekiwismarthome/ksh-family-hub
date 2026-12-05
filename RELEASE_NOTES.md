@@ -2,6 +2,16 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.4
+
+**Pocket money is shown, never told to the AI**
+- New AI tools, **KSH Family Hub** (when Finance is on). Tick it under your AI agent's *AI tools*.
+- Ask *"how much pocket money does Mia have?"*: the agent replies *"I can't answer that but it is now displaying"*,
+  and the cash, bank and total appear on the screen that heard the question (Kiosk Satellite screens), on a screen
+  in the same room if a speaker heard it, or as a notification in Home Assistant. The agent is never given the amounts.
+- The agent is also told to name people by first name only.
+- Restart Home Assistant after updating.
+
 ## 2026.12.3
 
 **Ask Assist or your AI agent about the family**
