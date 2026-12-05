@@ -18,29 +18,14 @@ import './components/slm-edit-item-dialog.js';
 import './components/list-management/slm-lists-view.js';
 import './components/list-management/slm-loyalty-cards-view.js';
 import './settings/slm-settings-view.js';
+import { FONT_STACK, loadInter } from '../../hub/font.js';
 
-// Each design has its own typeface. The font files are loaded from Google Fonts on demand;
-// until they arrive (or if the browser is offline) the system font is used.
+// Both designs use the hub's typeface (Inter, bundled with the integration; see hub/font.js), unless the user picked
+// another one in Appearance > Font Family.
 const DESIGN_FONTS = {
-  fresh: {
-    stack: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-    url: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
-  },
-  compact: {
-    stack: "'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-    url: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
-  },
+  fresh: { stack: FONT_STACK },
+  compact: { stack: FONT_STACK },
 };
-function ensureFontLoaded(url) {
-  try {
-    if (document.querySelector(`link[data-slm-font="${url}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = url;
-    link.setAttribute('data-slm-font', url);
-    document.head.appendChild(link);
-  } catch { /* no document (tests) */ }
-}
 
 // Tracks how many instances with each config-hash are currently connected.
 // Resets on full page reload, so DOM-order assignments are stable across refreshes.
@@ -514,7 +499,7 @@ class ShoppingListManagerCard extends LitElement {
     if (chosen && chosen !== 'system') {
       this.style.setProperty('--slm-font', withEmoji(chosen));
     } else if (design) {
-      ensureFontLoaded(design.url);
+      loadInter();
       this.style.setProperty('--slm-font', withEmoji(design.stack));
     } else {
       this.style.removeProperty('--slm-font');

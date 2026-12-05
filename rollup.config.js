@@ -30,7 +30,8 @@ function copyAssets() {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'ksh-logo.png', source: readFileSync('src/assets/ksh-logo.png') });
       // OpenMoji (CC BY-SA 4.0), downloaded by a browser only when someone chooses it in the settings
-      for (const name of ['openmoji-17.0.0-color.woff2', 'OPENMOJI-LICENSE.txt']) {
+      // Inter 4.1 (SIL Open Font License), the hub's typeface; Latin only, see hub/font.js
+      for (const name of ['openmoji-17.0.0-color.woff2', 'OPENMOJI-LICENSE.txt', 'inter-4.1-latin.woff2', 'inter-4.1-latin-italic.woff2', 'INTER-LICENSE.txt']) {
         this.emitFile({ type: 'asset', fileName: `fonts/${name}`, source: readFileSync(`src/assets/fonts/${name}`) });
       }
     },

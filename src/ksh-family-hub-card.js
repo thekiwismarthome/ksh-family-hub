@@ -14,6 +14,9 @@ import './hub/ksh-hub-placeholder.js';
 import './hub/ksh-hub-sheets.js';
 import './kids/ksh-kids-card.js';                      // <ksh-family-hub-kids-core>, the kids' screen
 import { applyEmojiStyle, emojiStyle, saveEmojiStyle } from './hub/emoji-style.js';
+import { fontStack, loadInter } from './hub/font.js';
+
+loadInter();
 
 // Each part of the hub is its own file that loads the first time it is opened, so opening the hub is quick on a slow link.
 // The files are cached by the browser (their names change with their content).
@@ -703,7 +706,7 @@ export class KshFamilyHubCard extends LitElement {
       position: relative;
       overflow: hidden;
       background: var(--hub-bg);
-      font-family: var(--ksh-emoji-font, ksh-device-emoji), var(--paper-font-body1_-_font-family, 'Roboto', system-ui, sans-serif);
+      font-family: var(--ksh-emoji-font, ksh-device-emoji), ${fontStack};
       box-sizing: border-box;
       border-radius: var(--ha-card-border-radius, 12px);
     }

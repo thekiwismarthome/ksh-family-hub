@@ -2,6 +2,18 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.5
+
+**A new look: the Inter typeface**
+- The whole hub, including Shopping, Meals, Chores, Calendar, Finance and the kids' screen, now uses **Inter**, a clear sans-serif made for screens.
+- The font comes with the integration, so it looks the same on every phone, tablet and computer and works without the internet. Shopping no longer downloads its fonts from Google.
+- A font picked in Shopping → Appearance → Font Family still applies to the shopping list.
+- Inter is free to use under the SIL Open Font License (`www/fonts/INTER-LICENSE.txt`).
+
+**Fix**
+- Finding the screen that heard a pocket money question no longer logs a deprecation warning on Home Assistant 2026.12.
+- Restart Home Assistant after updating.
+
 ## 2026.12.4
 
 **Pocket money is shown, never told to the AI**

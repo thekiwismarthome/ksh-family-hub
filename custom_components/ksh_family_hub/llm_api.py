@@ -75,9 +75,18 @@ def money_lines(people: dict[str, dict], balances: dict[str, dict[str, int]], cu
     return lines
 
 
+def _entry_ids(device: dr.DeviceEntry) -> set[str]:
+    """The config entries a device belongs to. Since 2026.12 a device has one (config_entry_id); asking for
+    config_entries is deprecated then, except on devices that still have several, and gone in 2027.10."""
+    entry_id = getattr(device, "config_entry_id", None)
+    if entry_id and not getattr(device, "is_composite_device", False):
+        return {entry_id}
+    return set(device.config_entries)
+
+
 def _notify_action(hass: HomeAssistant, device: dr.DeviceEntry) -> str | None:
     """The Kiosk Satellite notification action of a device ('ks_office_tablet_notification'), if it has one."""
-    for entry_id in device.config_entries:
+    for entry_id in _entry_ids(device):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != "esphome":
             continue
