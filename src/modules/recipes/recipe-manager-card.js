@@ -7,6 +7,7 @@ import { RecipeManagerAPI } from './services/api.js';
 import { setActiveLocale, allLocales } from './services/localize.js';
 import { acquire as acquireWakeLock, release as releaseWakeLock, isWakeLockSupported } from './services/wake-lock.js';
 import { paletteFor, normaliseUiStyle, HUB_OVERRIDES } from './styles/ui-styles.js';
+import * as timerLists from './services/timer-lists.js';
 
 const GLOBAL_WAKE_LOCK_REASON = 'manual-toggle';
 
@@ -72,6 +73,8 @@ const DEFAULT_SETTINGS = {
   // Mirror Voice PE / ESPHome timers (template sensors, see ha-timer-card voice-pe docs)
   vpeTimers: true,
   vpePrefix: 'sensor.vpe_timer',
+  // Start recipe timers on this voice satellite's timer list (entity id), so they ring there; '' = on this screen
+  timerDevice: '',
   keepScreenOn: false,
   keepScreenOnMins: 30,
   showUnitConversion: false,
@@ -315,6 +318,7 @@ class RecipeManagerCard extends LitElement {
     _overlayOpen: { type: Boolean },
     _recentRecipeIds: { type: Array },
     _timers: { type: Array },
+    _tlTimers: { type: Array },
     _timerAlarm: { type: Object },
     _timerAlarmQueue: { type: Array },
     _timersPrevView: { type: String },
@@ -362,6 +366,9 @@ class RecipeManagerCard extends LitElement {
     this._gridScrollPos = 0;
     this._recentRecipeIds = loadRecentRecipes();
     this._timers = loadTimers();
+    this._tlTimers = [];
+    this._tlSig = '';
+    this._tlTick = 0;
     this._timerAlarm = null;
     this._timerAlarmQueue = [];
     this._timersPrevView = null;
@@ -510,6 +517,7 @@ class RecipeManagerCard extends LitElement {
       setActiveLocale(resolved);
     }
     if (changedProps.has('hass') && this._api) this._api.hass = this.hass;
+    if (changedProps.has('hass') && this.hass) this._syncTimerLists();
     if (changedProps.has('_settings') || changedProps.has('hostDark') || changedProps.has('hostUi') || changedProps.has('hubMode')) this._applyTheme();
     else if (changedProps.has('hass') && this.hass?.themes?.darkMode !== this._lastHaDark) this._applyTheme();
     this._lastHaDark = this.hass?.themes?.darkMode;
@@ -796,8 +804,32 @@ class RecipeManagerCard extends LitElement {
 
   // -- Timer management -----------------------------------------------------
 
+  // -- Voice satellite timers (HA timer lists) --------------------------------
+
+  // Read the satellites' timers again when a list gains or loses one, and every 15 s while any are running (adding
+  // time to one doesn't change its list's state).
+  async _syncTimerLists(force = false) {
+    const states = this.hass?.states;
+    const sig = timerLists.timerListSignature(states);
+    if (!force && sig === this._tlSig) return;
+    this._tlSig = sig;
+    const ids = timerLists.timerListIds(states);
+    if (this._settings.vpeTimers === false || !ids.length) { if (this._tlTimers.length) this._tlTimers = []; return; }
+    try {
+      this._tlTimers = await timerLists.fetchTimerLists(this.hass, states, ids, secs => msg(str`${Math.max(1, Math.round(secs / 60))} min timer`));
+    } catch { /* keep what we had */ }
+  }
+
+  /** Where new recipe timers start: a satellite's timer list entity, or '' for this screen. */
+  get _timerDevice() {
+    const id = this._settings.timerDevice;
+    return id && this._ui !== 'classic' && this.hass?.states?.[id] ? id : '';
+  }
+
   _tickTimers() {
+    if (++this._tlTick % 15 === 0 && (this._tlTimers.length || this._view === 'timers')) this._syncTimerLists(true);
     if (this._view === 'timers' && this._vpeTimers.some(t => t.running)) this.requestUpdate();
+    else if (this._tlTimers.some(t => t.running)) this.requestUpdate();
     if (!this._timers.length) return;
     let changed = false;
     const newAlarms = [];
@@ -834,6 +866,17 @@ class RecipeManagerCard extends LitElement {
 
   async _startTimer(seconds, label, presetId = null, global = false) {
     const resolvedLabel = label || msg(str`${Math.floor(seconds / 60)} min timer`);
+    const device = this._timerDevice;
+    if (device && this.hass) {
+      try {
+        // The satellite keeps the timer and rings it, like a timer set by voice
+        await timerLists.createTimer(this.hass, device, seconds, label || '');
+        this._syncTimerLists(true);
+        return;
+      } catch (e) {
+        console.warn('Timer on the satellite failed, starting it on this screen:', e);
+      }
+    }
     if (global && this._api) {
       try {
         const now = Date.now() / 1000;
@@ -1490,13 +1533,13 @@ class RecipeManagerCard extends LitElement {
         <div class="timer-add-section">
           <div class="timer-add-header">
             <span class="timer-add-title">${msg('Add Timer')}</span>
-            <label class="timer-global-toggle ${this._globalMode ? 'active' : ''}" title="${msg('Sync timer across all devices via Home Assistant')}">
+            ${this._timerDevice ? '' : html`<label class="timer-global-toggle ${this._globalMode ? 'active' : ''}" title="${msg('Sync timer across all devices via Home Assistant')}">
               <input type="checkbox" .checked=${this._globalMode}
                 @change=${e => { this._globalMode = e.target.checked; }}
               />
               <ha-icon icon="mdi:earth"></ha-icon>
               ${msg('Global')}
-            </label>
+            </label>`}
           </div>
 
           <div class="timer-add-group">
@@ -1700,8 +1743,17 @@ class RecipeManagerCard extends LitElement {
     return 0;
   }
 
+  // Timers on the satellites (HA timer lists), counted down here between reads, plus any old template sensors
   get _vpeTimers() {
     if (this._settings.vpeTimers === false || !this.hass?.states) return [];
+    const now = Date.now();
+    const lists = this._tlTimers.map(t => (t.running && t.endsAt
+      ? { ...t, remaining: Math.max(0, Math.round((t.endsAt - now) / 1000)) } : t)).filter(t => !(t.running && t.endsAt && t.endsAt < now - 1000));
+    return [...lists, ...this._legacyVpeTimers].sort((x, y) => x.remaining - y.remaining);
+  }
+
+  get _legacyVpeTimers() {
+    if (!this.hass?.states) return [];
     const prefix = (this._settings.vpePrefix || 'sensor.vpe_timer').trim();
     const out = [];
     for (const [entityId, st] of Object.entries(this.hass.states)) {
@@ -1743,6 +1795,16 @@ class RecipeManagerCard extends LitElement {
   }
 
   async _vpeCommand(t, verb) {
+    if (t.source === 'timer_list') {
+      try {
+        if (verb === 'pause') await timerLists.pauseTimer(this.hass, t);
+        else if (verb === 'resume') await timerLists.resumeTimer(this.hass, t);
+        else if (verb === 'add') await timerLists.addTimerTime(this.hass, t, 60);
+        else await timerLists.cancelTimer(this.hass, t);
+      } catch { /* the list refreshes below either way */ }
+      this._syncTimerLists(true);
+      return;
+    }
     if (!t.control || !t.vpeId || !this.hass) return;
     const domain = t.control.split('.')[0];
     if (domain !== 'text' && domain !== 'input_text') return;
@@ -1759,8 +1821,8 @@ class RecipeManagerCard extends LitElement {
     const all = [...vpe, ...local];
     const pct = t => Math.max(0, Math.min(100, Math.round((1 - t.remaining / (t.total || 1)) * 100)));
     const card = (t) => {
-      const isVpe = t.source === 'voice_pe';
-      const canControl = !isVpe || !!(t.control && t.vpeId);
+      const isVpe = t.source === 'voice_pe' || t.source === 'timer_list';
+      const canControl = !isVpe || t.source === 'timer_list' || !!(t.control && t.vpeId);
       return html`
         <div class="tm-card ${t.finished ? 'done' : ''}">
           <div class="tm-row">
@@ -1777,6 +1839,7 @@ class RecipeManagerCard extends LitElement {
               ${canControl ? html`<button class="tm-btn" @click=${() => isVpe ? this._vpeCommand(t, 'cancel') : this._stopTimer(t.id)} aria-label="${msg('Dismiss')}"><ha-icon icon="mdi:check"></ha-icon></button>` : ''}
             ` : html`
               ${canControl ? html`
+                ${t.source === 'timer_list' ? html`<button class="tm-btn text" @click=${() => this._vpeCommand(t, 'add')} aria-label="${msg('Add one minute')}">+1m</button>` : ''}
                 <button class="tm-btn" @click=${() => isVpe ? this._vpeCommand(t, t.running ? 'pause' : 'resume') : this._pauseTimer(t.id)}
                   aria-label="${t.running ? msg('Pause') : msg('Resume')}"><ha-icon icon="${t.running ? 'mdi:pause' : 'mdi:play'}"></ha-icon></button>
                 <button class="tm-btn" @click=${() => isVpe ? this._vpeCommand(t, 'cancel') : this._stopTimer(t.id)}
@@ -1800,11 +1863,13 @@ class RecipeManagerCard extends LitElement {
               <button class="tm-chip-main" @click=${() => this._startTimer(p.seconds, p.name, p.id, this._globalMode)}>${p.name} · ${Math.round(p.seconds / 60)} ${msg('min')}</button>
               <button class="tm-chip-x" @click=${() => this._removePreset(p.id)} aria-label="${msg(str`Remove preset ${p.name}`)}"><ha-icon icon="mdi:close"></ha-icon></button>
             </span>`)}
+          ${this._timerDevice ? '' : html`
           <label class="tm-chip toggle ${this._globalMode ? 'on' : ''}" title="${msg('Sync timer across all devices via Home Assistant')}">
             <input type="checkbox" .checked=${this._globalMode} @change=${e => { this._globalMode = e.target.checked; }} />
             <ha-icon icon="mdi:earth"></ha-icon>${msg('Global')}
-          </label>
+          </label>`}
         </div>
+        ${this._renderTimerDevicePicker()}
 
         ${all.length ? html`<div class="tm-list">${all.map(card)}</div>` : html`
           <div class="timer-empty">
@@ -1816,6 +1881,23 @@ class RecipeManagerCard extends LitElement {
 
         ${this._renderTimerAddSection()}
       </div>
+    `;
+  }
+
+  // "Start on: This screen / Kitchen Tablet / …" — only when Home Assistant has voice satellite timer lists
+  _renderTimerDevicePicker() {
+    const devices = timerLists.timerDevices(this.hass?.states);
+    if (!devices.length || this._ui === 'classic') return '';
+    const current = this._timerDevice;
+    return html`
+      <label class="tm-device">
+        <ha-icon icon="mdi:timer-sand"></ha-icon>
+        <span>${msg('Start timers on')}</span>
+        <select @change=${e => { this._settings = { ...this._settings, timerDevice: e.target.value }; saveSettings(this._settings); }}>
+          <option value="" ?selected=${!current}>${msg('This screen')}</option>
+          ${devices.map(d => html`<option value=${d.id} ?selected=${current === d.id}>${d.name}</option>`)}
+        </select>
+      </label>
     `;
   }
 
@@ -2946,6 +3028,12 @@ class RecipeManagerCard extends LitElement {
     .tm-chip-x { background: none; border: none; color: var(--rm-text-secondary); width: 36px; min-height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .tm-chip.toggle input { display: none; }
     .tm-chip.toggle.on { background: var(--rm-accent-soft); border-color: var(--rm-accent); color: var(--rm-accent-text); }
+    .tm-device { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--rm-text-secondary); }
+    .tm-device ha-icon { --mdc-icon-size: 18px; }
+    .tm-device select {
+      margin-left: auto; min-height: 40px; max-width: 60%; padding: 0 12px; border-radius: 12px; border: 1px solid var(--rm-border);
+      background: var(--rm-bg-surface); color: var(--rm-text); font: inherit; font-size: 14px; font-weight: 600;
+    }
     .tm-list { display: grid; gap: 12px; }
     .tm-card { padding: 16px; border-radius: var(--rm-radius-card); border: 1px solid var(--rm-border); background: var(--rm-bg-surface); display: grid; gap: 12px; }
     :host([data-ui="compact"]) .tm-card { border-color: transparent; }

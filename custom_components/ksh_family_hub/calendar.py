@@ -1,7 +1,7 @@
 """Calendars for Home Assistant: the family calendar and the meal plan.
 
 Read only. Assist and AI agents can ask them for events ("what's on this week", "what's for dinner on Friday").
-People are named by first name only.
+People are named by first name only (or as ai_privacy says), and the family calendar gives as much detail as it allows.
 """
 from __future__ import annotations
 
@@ -86,8 +86,10 @@ class FamilyCalendar(_HubCalendar):
         store = self.hass.data.get(CALENDAR, {}).get("store")
         if store is None:
             return []
+        from . import ai_privacy
         return assist.calendar_events(store.data, start, end, await people_by_id(self.hass),
-                                      logic.occurs_on, dt_util.get_default_time_zone())
+                                      logic.occurs_on, dt_util.get_default_time_zone(),
+                                      ai_privacy.settings(self.hass)["calendar"])
 
 
 class MealPlanCalendar(_HubCalendar):

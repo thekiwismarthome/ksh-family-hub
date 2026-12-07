@@ -1,6 +1,7 @@
 """Sensors: the recipe timers, and a few plain-language summaries of the family's day for Assist and AI agents.
 
-Children are named by first name only. Points are shown; money (pocket money, finance) never is.
+Children are named by first name only (or as ai_privacy says). Points are shown unless switched off there; money
+(pocket money, finance) never is.
 """
 from __future__ import annotations
 
@@ -32,7 +33,11 @@ async def async_setup_entry(
         async_add_entities([TodayInCalendar(entry)])
     if modules.get(MODULE_CHORES):
         async_add_entities([ChoresLeft(entry)])
-        _setup_points(hass, entry, async_add_entities)
+        from . import ai_privacy
+        if ai_privacy.settings(hass)["points"]:
+            _setup_points(hass, entry, async_add_entities)
+        else:
+            _remove_points(hass, entry)
 
 
 class DinnerTonight(HubEntity, SensorEntity):
@@ -85,8 +90,9 @@ class TodayInCalendar(HubEntity, SensorEntity):
             self._attr_native_value = None
             return
         today = dt_util.now().date()
+        from . import ai_privacy
         events = assist.calendar_events(store.data, today, today, await people_by_id(self.hass), logic.occurs_on,
-                                        dt_util.get_default_time_zone())
+                                        dt_util.get_default_time_zone(), ai_privacy.settings(self.hass)["calendar"])
         self._attr_native_value = assist.day_summary(events)
 
 
@@ -126,12 +132,14 @@ def _setup_points(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: A
             await _sync()
 
     async def _sync() -> None:
-        children = {pid: p for pid, p in (await people_by_id(hass)).items() if p.get("role") == "child"}
+        everyone = await people_by_id(hass)
+        children = {pid: p for pid, p in everyone.items() if p.get("role") == "child"}
         new = [ChildPoints(entry, pid, assist.first_name(p)) for pid, p in children.items() if pid not in added]
         for ent in new:
             added[ent.person_id] = ent
         if new:
             async_add_entities(new)
+        _rename_points(hass, entry, children, list(everyone.values()))
         for pid in [pid for pid in added if pid not in children]:
             ent = added.pop(pid)
             registry = er.async_get(hass)
@@ -146,6 +154,38 @@ def _setup_points(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: A
 
     hass.async_create_task(sync())
     entry.async_on_unload(hass.bus.async_listen(EVENT_PEOPLE_UPDATED, on_people))
+
+
+def _points_entity_id(label: str) -> str:
+    """The entity id Home Assistant makes for "<label>'s points" on the hub's device."""
+    from homeassistant.util import slugify
+    return f"sensor.{slugify(f'KSH Family Hub {label}' + chr(39) + 's points')}"
+
+
+def _rename_points(hass: HomeAssistant, entry: ConfigEntry, children: dict[str, dict], everyone: list[dict]) -> None:
+    """Keep the entity ids in step with the names the AI is given: with anonymous names, Elsie's points sensor
+    becomes sensor.ksh_family_hub_child_1_s_points, so not even its id says who it is. Ids someone has changed by hand
+    are left alone."""
+    from . import ai_privacy
+    registry = er.async_get(hass)
+    every = [ai_privacy.labels(everyone, mode) for mode in ai_privacy.NAMES]
+    for pid, person in children.items():
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_points_{pid}")
+        if entity_id is None:
+            continue
+        made = {_points_entity_id(names[pid]) for names in every}
+        wanted = _points_entity_id(assist.first_name(person))
+        if entity_id != wanted and entity_id in made and registry.async_get(wanted) is None:
+            registry.async_update_entity(entity_id, new_entity_id=wanted)
+
+
+def _remove_points(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Points switched off for AI: take the points sensors out of Home Assistant (the points themselves stay)."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_points_"
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if ent.domain == "sensor" and (ent.unique_id or "").startswith(prefix):
+            registry.async_remove(ent.entity_id)
 
 
 class ChildPoints(HubEntity, SensorEntity):

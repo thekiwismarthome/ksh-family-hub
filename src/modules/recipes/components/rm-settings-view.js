@@ -6,6 +6,7 @@ import { LitElement, html, css } from 'lit';
 import { msg, str, updateWhenLocaleChanges } from '@lit/localize';
 import { isWakeLockSupported } from '../services/wake-lock.js';
 import { THEMES, themeEntry } from '../styles/ui-styles.js';
+import { timerDevices } from '../services/timer-lists.js';
 
 const LANGUAGES = [
   ['en', 'English'],
@@ -89,6 +90,9 @@ class RmSettingsView extends LitElement {
 
   render() {
     const s = this.settings;
+    const devices = timerDevices(this.hass?.states);
+    const prefix = (s.vpePrefix || 'sensor.vpe_timer').trim();
+    const legacy = Object.keys(this.hass?.states || {}).some(id => id.startsWith(prefix));
     return html`
       <div class="settings-root">
         <div class="tab-bar">
@@ -374,14 +378,14 @@ class RmSettingsView extends LitElement {
         </div>
       </div>
 
-      <!-- ── Keep Screen On ── -->
+      <!-- ── Timers on voice satellites ── -->
       <div class="section">
-        <div class="section-label">${msg('Voice PE / ESPHome timers')}</div>
+        <div class="section-label">${msg('Voice satellite timers')}</div>
 
         <div class="setting-row">
           ${this._tile('mdi:microphone-outline', 4)}
           <div class="setting-info">
-            <span class="setting-name">${msg('Show Voice PE timers')}</span>
+            <span class="setting-name">${msg('Show voice timers')}</span>
             <span class="setting-hint">${msg('Lists timers started by voice in the Timers tab')}</span>
           </div>
           <label class="toggle">
@@ -391,7 +395,21 @@ class RmSettingsView extends LitElement {
           </label>
         </div>
 
-        ${s.vpeTimers !== false ? html`
+        ${devices.length ? html`
+          <div class="setting-row">
+            ${this._tile('mdi:timer-sand', 3)}
+            <div class="setting-info">
+              <span class="setting-name">${msg('Start recipe timers on')}</span>
+              <span class="setting-hint">${msg('A timer started on a voice satellite rings there, like one set by voice')}</span>
+            </div>
+            <select class="text-field" @change=${e => this._update({ timerDevice: e.target.value })}>
+              <option value="" ?selected=${!s.timerDevice}>${msg('This screen')}</option>
+              ${devices.map(d => html`<option value=${d.id} ?selected=${s.timerDevice === d.id}>${d.name}</option>`)}
+            </select>
+          </div>
+        ` : ''}
+
+        ${legacy ? html`
           <div class="setting-row">
             ${this._tile('mdi:code-tags', 2)}
             <div class="setting-info">

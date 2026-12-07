@@ -2,6 +2,38 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.6
+
+**Choose what AI and voice assistants may see**
+- New in Settings (administrators): **AI and voice assistants**.
+  - **Names**: first names, initials ("E."), or anonymous ("Child 1", "Adult 1"). With anonymous names the points
+    sensors are renamed too (for example `sensor.ksh_family_hub_child_1_s_points`), unless you renamed them yourself.
+  - **Pocket money**: on screen only (as before, the AI never sees amounts), the AI can say it, or off.
+  - **Calendar**: everything, no notes or places, or busy/free only.
+  - **Chore points**: on or off. Off removes the points sensors (the points themselves stay).
+  - **Changes by voice**: on or off.
+- This covers what the Family Hub gives Home Assistant: its calendars, lists, sensors and its own AI tools. Other tools
+  an assistant is given (for example ones that read any Home Assistant file) are not covered.
+
+**Voice can do more**
+- The **KSH Family Hub** AI tools are now there whichever parts are switched on, not only with Finance.
+- *"What's on tomorrow?"*: events, meals and chores for any day.
+- *"I fed the cat"* / *"mark Sam's bins as done"*: ticks off today's chore (or a late one). A child's chore then waits for
+  an adult to approve it; voice can never approve.
+- *"Add the dentist on Friday at 9:30 for Sam"*: adds a family calendar event.
+- *"Put lasagne on Thursday's dinner"*: plans a recipe from the recipe book.
+
+**Recipe timers on your voice satellites** (Home Assistant 2026.12 and later)
+- Meals → Timers now shows the timers on your voice satellites (Voice Preview Edition, Kiosk Satellite and other ESPHome
+  satellites), including ones you set by voice, with the device's name. Pause, +1 min and cancel work from there.
+- New **Start timers on** choice (in Timers and in Meals settings). Pick a satellite and the timers from recipe steps and
+  the quick buttons are made on that satellite, so they ring there exactly like a timer set by voice. "This screen" keeps
+  the old behaviour. If Home Assistant can't be reached, the timer starts on the screen as before.
+- Nothing changes if Home Assistant has no timer lists (older versions, or no satellites). The old
+  `sensor.vpe_timer…` template sensors still work if you made them.
+- Satellite timers are kept in memory by Home Assistant, so a restart clears them.
+- Restart Home Assistant after updating.
+
 ## 2026.12.5
 
 **A new look: the Inter typeface**

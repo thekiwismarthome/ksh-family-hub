@@ -144,6 +144,7 @@ ksh-family-hub-panel{display:block;height:100%}
   let hh=[{id:'h1',name:'The Demo Family',everyone:true,owner_id:null,members:[],can_manage:true}];
   const states={'person.jordan':{entity_id:'person.jordan',state:'home',attributes:{user_id:'u1',friendly_name:'Jordan'}},'person.sam':{entity_id:'person.sam',state:'home',attributes:{user_id:'u2',friendly_name:'Sam'}},'person.alex':{entity_id:'person.alex',state:'away',attributes:{user_id:'u3',friendly_name:'Alex'}},'calendar.public_holidays':{entity_id:'calendar.public_holidays',state:'off',attributes:{friendly_name:'Public holidays'}},'calendar.family_google':{entity_id:'calendar.family_google',state:'off',attributes:{friendly_name:'Family (Google)'}}};
 
+  const aiCfg={names:'first',money:'screen',calendar:'full',points:true,actions:true};
   const hass=Object.assign({},base,{states,
     callApi(method,path){const m=/^calendars\/([^?]+)\?start=([^&]+)&end=([^&]+)/.exec(path);if(!m)return Promise.resolve([]);
       if(m[1]!=='calendar.public_holidays')return Promise.resolve([]);const d=new Date();d.setDate(d.getDate()+5);const a=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;d.setDate(d.getDate()+1);const b=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
@@ -152,6 +153,8 @@ ksh-family-hub-panel{display:block;height:100%}
     callWS(m){
       window.__calls.push(m.type);
       const t=m.type;
+      if(t==='ksh_family_hub/ai/get')return Promise.resolve({ai:{...aiCfg}});
+      if(t==='ksh_family_hub/ai/set'){for(const k of ['names','money','calendar','points','actions'])if(k in m)aiCfg[k]=m[k];return Promise.resolve({ai:{...aiCfg}});}
       if(t==='ksh_family_hub/get_info') return Promise.resolve({version:ver,modules:{...modules},hidden:[...hidden],imported:{recipes:['a','b'],shopping:[]}});
       if(t==='ksh_family_hub/people/list')return Promise.resolve({people:JSON.parse(JSON.stringify(people)),me:q.get('me')||'p1'});
       if(t==='ksh_family_hub/people/verify_pin'){const x=people.find(z=>z.id===m.person_id);const ok=m.pin==='1234';return Promise.resolve({ok,token:ok&&x.has_pin?'tok-'+x.id:null})}

@@ -111,12 +111,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if modules[MODULE_FINANCE]:
         from . import family_finance
         unsubs.extend(await family_finance.async_setup_module(hass, version))
-        # tools for AI agents: pocket money goes to the screen that was asked, never to the AI
-        from . import llm_api
-        try:
-            unsubs.append(llm_api.async_register(hass))
-        except Exception:  # noqa: BLE001 - already registered (a reload), or this Home Assistant has no LLM APIs
-            _LOGGER.debug("KSH Family Hub AI tools not registered", exc_info=True)
+
+    # tools for AI agents ("KSH Family Hub" under an agent's AI tools), within what the settings allow (ai_privacy.py)
+    from . import llm_api
+    try:
+        unsubs.append(llm_api.async_register(hass))
+    except Exception:  # noqa: BLE001 - already registered (a reload), or this Home Assistant has no LLM APIs
+        _LOGGER.debug("KSH Family Hub AI tools not registered", exc_info=True)
 
     entry.async_on_unload(entry.add_update_listener(_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -173,6 +174,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 def _register_hub_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get_info)
     websocket_api.async_register_command(hass, ws_set_modules)
+    websocket_api.async_register_command(hass, ws_get_ai)
+    websocket_api.async_register_command(hass, ws_set_ai)
     households.async_register_commands(hass)
     people.async_register_commands(hass)
     prefs.async_register_commands(hass)
@@ -228,6 +231,40 @@ async def ws_set_modules(hass, connection, msg) -> None:
         "hidden": options.get(OPTION_HIDDEN_ITEMS, []),
     })
     hass.config_entries.async_update_entry(entry, options=options)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/ai/get"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_get_ai(hass, connection, msg) -> None:
+    """What AI agents and voice assistants may see and do (ai_privacy.py). Admin only."""
+    from . import ai_privacy
+    connection.send_result(msg["id"], {"ai": ai_privacy.settings(hass)})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/ai/set",
+    vol.Optional("names"): vol.In(("first", "initials", "anonymous")),
+    vol.Optional("money"): vol.In(("screen", "say", "off")),
+    vol.Optional("calendar"): vol.In(("full", "titles", "busy")),
+    vol.Optional("points"): bool,
+    vol.Optional("actions"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_ai(hass, connection, msg) -> None:
+    """Change what AI may see and do. The hub reloads (a few seconds) so its entities follow the new choice."""
+    from . import ai_privacy
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_found", "KSH Family Hub is not set up")
+        return
+    entry = entries[0]
+    current = ai_privacy.clean(entry.options.get(ai_privacy.OPTION))
+    new = ai_privacy.clean({**current, **{k: v for k, v in msg.items() if k in ai_privacy.DEFAULTS}})
+    connection.send_result(msg["id"], {"ai": new})
+    if new != current:
+        hass.config_entries.async_update_entry(entry, options={**entry.options, ai_privacy.OPTION: new})
 
 
 async def _register_frontend(hass: HomeAssistant) -> None:

@@ -15,8 +15,10 @@ def hub_device(entry: ConfigEntry) -> DeviceInfo:
 
 
 async def people_by_id(hass: HomeAssistant) -> dict[str, dict]:
+    """The family, each carrying the name the AI is given (`ai_name`: first name, initials or "Child 1")."""
+    from . import ai_privacy
     from . import people as people_mod
-    return {p["id"]: p for p in await people_mod.store(hass).all()}
+    return ai_privacy.label_people(await people_mod.store(hass).all(), ai_privacy.settings(hass)["names"])
 
 
 class HubEntity(Entity):

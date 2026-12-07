@@ -30,6 +30,8 @@ class KshHubSettings extends LitElement {
     _error: { state: true },
     _who: { state: true },
     _pair: { state: true },
+    _ai: { state: true },
+    _aiBusy: { state: true },
   };
 
   constructor() {
@@ -37,6 +39,15 @@ class KshHubSettings extends LitElement {
     this._error = null;
     this._who = null;
     this._pair = null;
+    this._ai = null;
+    this._aiBusy = false;
+  }
+
+  updated(changed) {
+    if (changed.has('hass') && this._isAdmin && !this._ai && !this._aiAsked) {
+      this._aiAsked = true;
+      this.hass.callWS({ type: 'ksh_family_hub/ai/get' }).then(r => { this._ai = r.ai; }).catch(() => { this._aiAsked = false; });
+    }
   }
 
   disconnectedCallback() {
@@ -101,6 +112,76 @@ class KshHubSettings extends LitElement {
   }
 
   get _isAdmin() { return !!this.hass?.user?.is_admin; }
+
+  // ---- what AI agents and voice assistants may see and do -------------------------------------------------------
+
+  async _setAi(change) {
+    this._error = null;
+    const before = this._ai;
+    this._ai = { ...this._ai, ...change };
+    this._aiBusy = true;
+    try {
+      const r = await this.hass.callWS({ type: 'ksh_family_hub/ai/set', ...change });
+      this._ai = r.ai;
+    } catch (err) {
+      this._ai = before;
+      this._error = err?.message || 'Could not save that';
+    } finally {
+      this._aiBusy = false;
+    }
+  }
+
+  _aiChoice(key, label, options, hint) {
+    return html`
+      <div class="ai-row">
+        <div class="name">${label}</div>
+        <div class="seg" role="radiogroup" aria-label=${label}>
+          ${options.map(([val, text]) => html`
+            <button role="radio" aria-checked=${this._ai[key] === val ? 'true' : 'false'} ?disabled=${this._aiBusy}
+              class=${this._ai[key] === val ? 'sel' : ''} @click=${() => this._ai[key] !== val && this._setAi({ [key]: val })}>${text}</button>`)}
+        </div>
+        <div class="desc">${hint(this._ai[key])}</div>
+      </div>`;
+  }
+
+  _aiSwitch(key, label, desc) {
+    const on = !!this._ai[key];
+    return html`
+      <div class="row ${on ? 'on' : ''}">
+        <div class="txt"><div class="name">${label}</div><div class="desc">${desc}</div></div>
+        <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked=${on ? 'true' : 'false'} aria-label=${label}
+          ?disabled=${this._aiBusy} @click=${() => this._setAi({ [key]: !on })}><i></i></button>
+      </div>`;
+  }
+
+  _aiSection() {
+    if (!this._ai) return nothing;
+    const m = this.info?.modules || {};
+    return html`
+      <h3>AI and voice assistants</h3>
+      <section class="card ai">
+        ${this._aiChoice('names', 'Names', [['first', 'First names'], ['initials', 'Initials'], ['anonymous', 'Anonymous']], v => ({
+          first: 'People are called by their first name, never their full name.',
+          initials: 'People are called by their initials, like “E.”, longer where two would be the same.',
+          anonymous: 'People are called “Child 1”, “Adult 1” and so on. A voice assistant cannot tell who is who.',
+        })[v])}
+        ${m.finance ? this._aiChoice('money', 'Pocket money', [['screen', 'On screen only'], ['say', 'AI can say it'], ['off', 'Off']], v => ({
+          screen: 'Asking about money puts the amounts on the screen that heard the question. The AI never sees them.',
+          say: 'The AI is told the amounts and can say them out loud.',
+          off: 'The AI says it can’t help with money.',
+        })[v]) : nothing}
+        ${m.calendar ? this._aiChoice('calendar', 'Calendar', [['full', 'Everything'], ['titles', 'No notes or places'], ['busy', 'Busy or free']], v => ({
+          full: 'Titles, times, who it is for, notes and places.',
+          titles: 'Titles, times and who it is for. Notes and places stay private.',
+          busy: 'Only when people are busy, not what the events are.',
+        })[v]) : nothing}
+        ${m.chores ? this._aiSwitch('points', 'Chore points', 'Points per child, as sensors and in answers.') : nothing}
+        ${this._aiSwitch('actions', 'Changes by voice', 'Tick off chores (an adult still approves them), add calendar events and plan meals. Off: voice can only ask.')}
+      </section>
+      <p class="note">This covers what the Family Hub gives to Home Assistant: its calendars, lists and sensors, and its own
+        AI tools (tick “KSH Family Hub” under a voice assistant’s AI tools). Other tools an assistant is given, like ones that
+        read any Home Assistant file, are not covered. Saving reloads the hub for a few seconds.</p>`;
+  }
 
   _emit(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -213,6 +294,8 @@ class KshHubSettings extends LitElement {
 
         ${admin ? this._access() : nothing}
 
+        ${admin ? this._aiSection() : nothing}
+
         ${admin ? this._app() : nothing}
 
         <h3>Appearance</h3>
@@ -264,6 +347,12 @@ class KshHubSettings extends LitElement {
   }
 
   static styles = [avatarCss, css`
+    .ai-row { padding: 14px 16px 12px; }
+    .ai-row + .ai-row, .ai-row + .row { border-top: 1px solid var(--hub-border); }
+    .ai-row .seg { padding: 8px 0 6px; flex-wrap: wrap; }
+    .ai-row .seg button { background: var(--hub-surface-2); min-width: 0; }
+    .ai-row .seg button.sel { background: var(--hub-accent); }
+    .seg button[disabled] { cursor: default; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 12px 6px; }
     .chip { border: 1px solid var(--hub-border); background: transparent; color: var(--hub-muted); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
     .chip.on { background: var(--hub-accent); color: var(--hub-accent-ink); border-color: transparent; }
