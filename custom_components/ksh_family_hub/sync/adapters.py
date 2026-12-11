@@ -93,12 +93,13 @@ class PeopleAdapter:
 
 
 _LIST_FIELDS = ("name", "icon", "created_at", "updated_at")
-_ITEM_FIELDS = ("list_id", "name", "category_id", "product_id", "quantity", "unit", "note", "checked", "checked_at", "price", "estimated_total", "created_at", "updated_at")
+_ITEM_FIELDS = ("list_id", "name", "category_id", "product_id", "quantity", "unit", "note", "checked", "checked_at", "price", "estimated_total", "image_url", "barcode", "created_at", "updated_at")
 
 
 class ShoppingAdapter:
     """Shared lists and their items. A private list (one with an owner) is never sent and never touched; what the phone calls a
-    list's picture is an emoji, Home Assistant's an icon name, so an icon name is shown as the default cart."""
+    list's picture is an emoji, Home Assistant's an icon name, so an icon name is shown as the default cart (and sent
+    alongside as `ha_icon`, for a phone that can draw it)."""
 
     events = ("ksh_shopping_list_updated",)
 
@@ -118,7 +119,10 @@ class ShoppingAdapter:
         for lst in self._s._lists.values():
             if lst.owner_id:
                 continue
-            lists.append({"id": lst.id, "name": lst.name, "icon": self._emoji(lst.icon), "created_at": lst.created_at, "updated_at": lst.updated_at})
+            entry = {"id": lst.id, "name": lst.name, "icon": self._emoji(lst.icon), "created_at": lst.created_at, "updated_at": lst.updated_at}
+            if lst.icon and lst.icon.startswith("mdi:"):
+                entry["ha_icon"] = lst.icon
+            lists.append(entry)
             items[lst.id] = [{k: getattr(i, k) for k in ("id",) + _ITEM_FIELDS} for i in self._s._items.get(lst.id, [])]
         return {"lists": lists, "items": items}
 

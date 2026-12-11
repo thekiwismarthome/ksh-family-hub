@@ -2,6 +2,13 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.7
+
+**Phone app: shopping photos and list icons**
+- The phone app can now receive each shopping item's photo and barcode, and each list's icon, so the app's Shopping screen
+  looks the same as the one here. Nothing changes on this screen. Older versions of the phone app keep working: they leave
+  these details alone.
+
 ## 2026.12.6
 
 **Choose what AI and voice assistants may see**
