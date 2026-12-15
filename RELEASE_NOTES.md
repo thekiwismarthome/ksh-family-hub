@@ -2,6 +2,17 @@
 
 Versions follow the date: **YEAR.MONTH.RELEASE**, with a `-betaN` suffix while in beta.
 
+## 2026.12.8
+
+**Recipes: less to scroll past**
+- Tags have moved into **Filter and sort**, so a long list of tags no longer pushes your recipes down the page. A chosen
+  tag shows above the list; tap it to remove it.
+- The **Tonight** card is now a single slim strip.
+- The choices in **Filter and sort** are compact buttons instead of long lists.
+- A chosen tag now also narrows Favourites, Recent and your course or category choices.
+
+The phone app gets the same layout in its 2026.12.6 update.
+
 ## 2026.12.7
 
 **Phone app: shopping photos and list icons**

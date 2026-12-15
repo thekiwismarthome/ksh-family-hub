@@ -1,12 +1,12 @@
 /**
- * Recipe grid view — filter tabs, tag chips, and recipe tiles.
+ * Recipe grid view — filter tabs, the filter sheet (tags included) and recipe tiles.
  * In wide (tablet/desktop) mode the search bar is hidden (it lives in the sidebar).
  */
 import { LitElement, html, css } from 'lit';
 import { msg, str, updateWhenLocaleChanges } from '@lit/localize';
 import { getLocale } from '../services/localize.js';
 
-const hasAny = (g) => g._filterMode !== 'all' || g._sort !== 'default' || g._sortByRating || g._starFilter > 0
+const hasAny = (g) => !!g.activeTag || g._filterMode !== 'all' || g._sort !== 'default' || g._sortByRating || g._starFilter > 0
   || g._selectedCourses.size > 0 || g._selectedCategories.size > 0 || g._selectedCollections.size > 0;
 
 class RmRecipeGrid extends LitElement {
@@ -205,6 +205,7 @@ class RmRecipeGrid extends LitElement {
         break;
     }
 
+    if (this.activeTag) base = base.filter(r => this._recipeMatchesTag(r, this.activeTag));
     if (this._starFilter > 0) base = base.filter(r => (r.rating || 0) >= this._starFilter);
     if (this._sortByRating || this._sort === 'rating') base = [...base].sort((a, b) => (b.rating || 0) - (a.rating || 0));
     else if (this._sort === 'time') {
@@ -264,25 +265,14 @@ class RmRecipeGrid extends LitElement {
     const dinners = new Set(plan.filter(e => e.meal_type === 'dinner').map(e => e.date));
     const entry = plan.find(e => e.date === today && e.meal_type === 'dinner');
     const recipe = entry ? this.allRecipes.find(r => r.id === entry.recipe_id) : null;
-    const total = recipe ? (recipe.total_time || (recipe.prep_time || 0) + (recipe.cook_time || 0) || null) : null;
     const day = new Date().toLocaleDateString(getLocale(), { weekday: 'long' });
     const n = dinners.size;
     return html`
       <section class="hero" aria-label="${msg('Tonight')}">
-        <div class="hero-row">
-          <span class="hero-label">${msg(str`Tonight · ${day}`)}</span>
-          <span class="hero-label">${msg(str`${n} of 7 dinners planned`)}</span>
+        <div class="hero-main">
+          <div class="hero-label">${msg(str`Tonight · ${day}`)} · ${msg(str`${n} of 7 dinners planned`)}</div>
+          <div class="hero-big">${recipe ? recipe.name : msg('Nothing planned')}</div>
         </div>
-        <div class="hero-row">
-          <div class="hero-main">
-            ${recipe ? html`
-              <div class="hero-big">${recipe.name}</div>
-              <div class="hero-sub">${[total ? this._formatTime(total) : null, recipe.servings ? msg(str`serves ${recipe.servings}`) : null].filter(Boolean).join(' · ')}</div>
-            ` : html`
-              <div class="hero-big">${msg('Nothing planned')}</div>
-              <div class="hero-sub">${msg('Pick a recipe for tonight')}</div>
-            `}
-          </div>
           ${recipe ? html`
             <button class="hero-cta" @click=${() => this._handleOpenRecipe(recipe)}>
               <ha-icon icon="mdi:play"></ha-icon>${msg('Cook')}
@@ -292,8 +282,6 @@ class RmRecipeGrid extends LitElement {
               ${msg('Plan')}
             </button>
           `}
-        </div>
-        <div class="hero-progress"><i style="width:${Math.round(n / 7 * 100)}%"></i></div>
       </section>
     `;
   }
@@ -518,13 +506,13 @@ class RmRecipeGrid extends LitElement {
             <!-- Rating filter button -->
             <div class="rating-filter-wrap">
               <button
-                class="rating-filter-btn ${hasActiveFilter ? 'active' : ''}"
+                class="rating-filter-btn ${hasActiveFilter || (this._styled && this.activeTag) ? 'active' : ''}"
                 @click=${(e) => { e.stopPropagation(); if (this._styled) this._showSheet = true; else this._showRatingMenu = !this._showRatingMenu; }}
                 title="${this._styled ? msg('Filter and sort') : msg('Filter/sort by rating')}"
                 aria-label="${this._styled ? msg('Filter and sort') : msg('Filter/sort by rating')}"
               >
                 <ha-icon icon="${this._styled ? 'mdi:tune-variant' : 'mdi:filter-menu-outline'}"></ha-icon>
-                ${hasActiveFilter ? html`<span class="rating-filter-badge"></span>` : ''}
+                ${hasActiveFilter || (this._styled && this.activeTag) ? html`<span class="rating-filter-badge"></span>` : ''}
               </button>
               ${this._showRatingMenu && !this._styled ? this._renderRatingMenu() : ''}
             </div>
@@ -569,8 +557,16 @@ class RmRecipeGrid extends LitElement {
           </div>
         ` : ''}
 
-        <!-- Tag chips (narrow view only) -->
-        ${!this.hideSidebar && this.tags.length ? html`
+        <!-- The chosen tag (Fresh / Compact pick tags in the filter sheet) -->
+        ${this._styled && this.activeTag ? html`
+          <div class="tags-row">
+            <button class="tag-btn active" aria-label="${msg('Clear')}: ${this.activeTag}"
+              @click=${() => this._handleTagClick(this.activeTag)}>${this.activeTag}<ha-icon icon="mdi:close"></ha-icon></button>
+          </div>
+        ` : ''}
+
+        <!-- Tag chips (classic, narrow view only) -->
+        ${!this._styled && !this.hideSidebar && this.tags.length ? html`
           <div class="tags-row">
             ${this.tags.map(tag => html`
               <button
@@ -645,7 +641,7 @@ class RmRecipeGrid extends LitElement {
       </div>` : '';
     const opt = (label, pressed, onClick, extra = '') => html`
       <button class="sheet-opt" aria-pressed="${pressed ? 'true' : 'false'}" @click=${onClick}>
-        ${label}${extra}${pressed ? html`<ha-icon class="so-ok" icon="mdi:check"></ha-icon>` : ''}
+        ${label}${extra}
       </button>`;
     return html`
       <div class="sheet-layer ${this.hideSidebar ? 'modal' : ''}" @click=${e => e.stopPropagation()}>
@@ -666,6 +662,11 @@ class RmRecipeGrid extends LitElement {
           ${valueGroup(msg('Course'), 'courses', this._allCourses, this._selectedCourses, this._coursecounts)}
           ${valueGroup(msg('Category'), 'categories', this._allCategories, this._selectedCategories, this._categorycounts)}
           ${valueGroup(msg('Collection'), 'collections', this._allCollections, this._selectedCollections, this._collectioncounts)}
+          ${this.tags.length ? html`
+            <div class="sheet-label">${msg('Tags')}</div>
+            <div class="sheet-opts">
+              ${this.tags.map(tag => opt(tag, this.activeTag === tag, () => this._handleTagClick(tag)))}
+            </div>` : ''}
 
           <div class="sheet-label">${msg('Sort by')}</div>
           <div class="sheet-opts">
@@ -679,13 +680,11 @@ class RmRecipeGrid extends LitElement {
             ${[5, 4, 3, 2, 1].map(n => html`
               <button class="sheet-opt" aria-pressed="${this._starFilter === n ? 'true' : 'false'}" @click=${() => { this._starFilter = n; }}
                 aria-label="${msg(str`${n} stars and up`)}">
-                <span class="so-stars" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => html`<ha-icon icon="${i <= n ? 'mdi:star' : 'mdi:star-outline'}"></ha-icon>`)}</span>
-                ${n < 5 ? html`<span class="so-plus">${n}+</span>` : ''}
-                ${this._starFilter === n ? html`<ha-icon class="so-ok" icon="mdi:check"></ha-icon>` : ''}
+                <ha-icon class="so-star" icon="mdi:star"></ha-icon>${n < 5 ? `${n}+` : n}
               </button>`)}
           </div>
 
-          ${hasAny(this) ? html`<button class="sheet-reset" @click=${() => { setMode('all'); this._sort = 'default'; this._sortByRating = false; this._starFilter = 0; }}>${msg('Reset filters')}</button>` : ''}
+          ${hasAny(this) ? html`<button class="sheet-reset" @click=${() => { setMode('all'); this._sort = 'default'; this._sortByRating = false; this._starFilter = 0; if (this.activeTag) this._handleTagClick(this.activeTag); }}>${msg('Reset filters')}</button>` : ''}
         </div>
       </div>
     `;
@@ -871,6 +870,7 @@ class RmRecipeGrid extends LitElement {
     .tag-btn.active {
       background: var(--rm-accent-soft); border-color: var(--rm-accent); color: var(--rm-accent);
     }
+    .tag-btn ha-icon { --mdc-icon-size: 14px; margin-left: 4px; }
 
     /* Grid scroll area */
     .grid-scroll {
@@ -1055,22 +1055,18 @@ class RmRecipeGrid extends LitElement {
 
     /* Hero (Fresh) */
     .hero {
-      display: grid; gap: 12px; margin: 16px 0 0; padding: 18px 20px;
-      border-radius: 24px; background: var(--rm-accent); color: var(--rm-ink);
+      display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 10px 10px 10px 18px;
+      border-radius: 18px; background: var(--rm-accent); color: var(--rm-ink);
     }
-    .hero-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .hero-label { font-size: 13px; font-weight: 600; }
-    .hero-main { min-width: 0; }
-    .hero-big { font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-    .hero-sub { font-size: 13px; font-weight: 600; margin-top: 4px; }
+    .hero-main { flex: 1; min-width: 0; }
+    .hero-label { font-size: 11px; font-weight: 600; }
+    .hero-big { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hero-cta {
-      flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px 0 14px;
+      flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 18px 0 14px;
       border: none; border-radius: 999px; background: var(--rm-ink); color: var(--rm-accent);
       font-size: 14px; font-weight: 700; cursor: pointer;
     }
     .hero-cta ha-icon { --mdc-icon-size: 18px; }
-    .hero-progress { height: 8px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--rm-ink) 28%, transparent); }
-    .hero-progress i { display: block; height: 100%; border-radius: 99px; background: var(--rm-ink); }
 
     /* Cards (Fresh + Compact when the grid is used) */
     :host([ui-style="fresh"]) .recipe-grid,
@@ -1163,22 +1159,18 @@ class RmRecipeGrid extends LitElement {
     .sheet-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     .sheet-done { flex: none; min-height: 44px; padding: 0 20px; border: none; border-radius: 999px; background: var(--rm-accent); color: var(--rm-ink, #fff); font-weight: 700; font-size: 14px; cursor: pointer; }
     .sheet-label { padding: 14px 4px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--rm-text-secondary); }
-    .sheet-opts { border-radius: 22px; border: 1px solid var(--rm-border); background: var(--rm-bg-surface); padding: 0 14px; }
-    :host([ui-style="compact"]) .sheet-opts { border-color: transparent; border-radius: 18px; }
+    .sheet-opts { display: flex; flex-wrap: wrap; gap: 8px; }
     .sheet-opt {
-      display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0;
-      border: none; border-bottom: 1px solid var(--rm-line); background: transparent; text-align: left;
-      font: inherit; font-size: 15px; font-weight: 600; color: var(--rm-text); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+      border: 1px solid var(--rm-border); border-radius: 999px; background: var(--rm-bg-surface);
+      font: inherit; font-size: 14px; font-weight: 600; color: var(--rm-text); cursor: pointer;
     }
-    .sheet-opts > .sheet-opt:last-child { border-bottom: none; }
-    .sheet-opt[aria-pressed="true"] { color: var(--rm-accent-text); font-weight: 700; }
+    .sheet-opt[aria-pressed="true"] { background: var(--rm-accent); border-color: var(--rm-accent); color: var(--rm-ink, #fff); font-weight: 700; }
     .sheet-opt:focus-visible, .sheet-done:focus-visible, .sheet-reset:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; }
-    .so-count { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--rm-text-secondary); }
-    .so-ok { margin-left: auto; --mdc-icon-size: 20px; color: var(--rm-accent-text); }
-    .so-count + .so-ok { margin-left: 8px; }
-    .so-stars { display: inline-flex; color: var(--rm-warn); }
-    .so-stars ha-icon { --mdc-icon-size: 20px; }
-    .so-plus { font-size: 13px; font-weight: 700; color: var(--rm-text-secondary); }
+    .so-count { font-size: 12px; font-weight: 700; color: var(--rm-text-secondary); }
+    .sheet-opt[aria-pressed="true"] .so-count { color: inherit; }
+    .so-star { --mdc-icon-size: 17px; color: var(--rm-warn); }
+    .sheet-opt[aria-pressed="true"] .so-star { color: inherit; }
     .sheet-reset { display: block; width: 100%; margin-top: 16px; min-height: 48px; border: 1px solid var(--rm-border); border-radius: 999px; background: var(--rm-bg-surface); color: var(--rm-text); font: inherit; font-weight: 700; cursor: pointer; }
   `;
 }
